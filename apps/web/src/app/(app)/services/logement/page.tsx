@@ -1,12 +1,13 @@
-import { ListeLogementEcran } from '@/screens/services/liste-logement-ecran';
-import { filtreLogement } from '@/screens/services/navigation';
+import { redirect } from 'next/navigation';
 
-/** S01 — `/services/logement` (10 §2.1), filtrée par `?kind=`. */
-export default async function LogementListePage({
-  searchParams,
-}: {
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const requete = await searchParams;
-  return <ListeLogementEcran kind={filtreLogement(requete['kind'])} />;
+/**
+ * LOGEMENT MIS EN PAUSE (2026-12-02) — la rubrique est retirée pour le moment.
+ *
+ * Les anciens liens (`/services/logement`, rail « Services », accueil) arrivent ici et sont
+ * envoyés vers l'emploi. Pour la remettre : restaurer l'ancienne page depuis git
+ * (`ListeLogementEcran`, `filtreLogement`), l'entrée du rail (`rail/menus.ts`), l'onglet
+ * (`screens/services/navigation.ts`) et le contrôleur API (`app.module.ts`).
+ */
+export default function LogementListePage(): never {
+  redirect('/services/emploi');
 }

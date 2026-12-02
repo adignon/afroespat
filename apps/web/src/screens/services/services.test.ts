@@ -23,8 +23,8 @@ describe('la bande d’onglets du module Services', () => {
   it('un seul onglet est actif, celui de la page', () => {
     const onglets = ongletsServices('annuaire');
     expect(onglets.filter((o) => o.actif).map((o) => o.libelle)).toEqual(['Annuaire']);
+    // Logement est mis en pause (2026-12-02) : plus d'onglet.
     expect(onglets.map((o) => o.href)).toEqual([
-      '/services/logement',
       '/services/emploi',
       '/services/annuaire',
       '/services/mes-annonces',
@@ -32,26 +32,23 @@ describe('la bande d’onglets du module Services', () => {
     ]);
   });
 
-  it('« Logement » et « Emploi » portent leur total, et seulement quand la page l’a lu', () => {
+  it('« Emploi » porte son total, et seulement quand la page l’a lu', () => {
     const c = { logement: 12, emploi: 8 };
-    expect(ongletsServices('logement', c).map((o) => o.libelle)).toEqual([
-      'Logement · 12',
+    expect(ongletsServices('emploi', c).map((o) => o.libelle)).toEqual([
       'Emploi · 8',
       'Annuaire',
       'Mes annonces',
       'Alertes',
     ]);
-    expect(ongletsServices('logement')[0]?.libelle).toBe('Logement');
     // Un compteur que l'appel n'a pas pu lire disparaît : jamais « · 0 » par défaut.
     expect(ongletsServices('emploi', { logement: null, emploi: null }).map((o) => o.libelle)).toEqual([
-      'Logement',
       'Emploi',
       'Annuaire',
       'Mes annonces',
       'Alertes',
     ]);
     // Zéro est un vrai total : il s'affiche.
-    expect(ongletsServices('emploi', { logement: 0, emploi: 0 })[1]?.libelle).toBe('Emploi · 0');
+    expect(ongletsServices('emploi', { logement: 0, emploi: 0 })[0]?.libelle).toBe('Emploi · 0');
   });
 });
 

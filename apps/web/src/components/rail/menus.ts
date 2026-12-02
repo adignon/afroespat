@@ -119,7 +119,7 @@ export const MENUS_RAIL: Readonly<Record<string, MenuRubrique>> = {
   Services: {
     titre: 'SERVICES',
     entrees: [
-      { libelle: 'Annonces logement', href: '/services/logement', trace: T.fil },
+      // Logement mis en pause (2026-12-02) : { libelle: 'Annonces logement', href: '/services/logement', trace: T.fil },
       { libelle: 'Bourses et emploi', href: '/services/emploi', trace: T.mallette },
       { libelle: 'Annuaire professionnel', href: '/services/annuaire', trace: T.outils },
       { libelle: 'Mes annonces', href: '/services/mes-annonces', trace: T.liste },

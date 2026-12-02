@@ -49,7 +49,7 @@ import { ModerationConsumer } from './modules/moderation/moderation.consumer';
 import { ModerationController } from './modules/moderation/moderation.controller';
 import { ModerationEffectsService } from './modules/moderation/moderation-effects.service';
 import { ModerationService } from './modules/moderation/moderation.service';
-import { HousingController } from './modules/housing/housing.controller';
+// Logement mis en pause (2026-12-02) : import { HousingController } from './modules/housing/housing.controller';
 import { HousingService } from './modules/housing/housing.service';
 import { JobsController } from './modules/jobs/jobs.controller';
 import { ServicesCountsController } from './modules/jobs/services-counts.controller';
@@ -168,7 +168,7 @@ import {
      */
     ...(loadEnv().APP_ROLE === 'api' ? [RealtimeModule] : []),
   ],
-  controllers: [HealthController, PlacesController, RefSuggestionsController, BookmarksController, AuthController, UsersController, AccountController, KycController, BlocksController, ConsentsController, HelpController, GuidesController, CommunitiesController, EventsController, CitiesController, HousingController, JobsController, ServicesCountsController, ProsController, ModerationController,
+  controllers: [HealthController, PlacesController, RefSuggestionsController, BookmarksController, AuthController, UsersController, AccountController, KycController, BlocksController, ConsentsController, HelpController, GuidesController, CommunitiesController, EventsController, CitiesController, /* Logement mis en pause (2026-12-02) : HousingController, */ JobsController, ServicesCountsController, ProsController, ModerationController,
     // Module 15 — l'équipe. Trois contrôleurs sous `/v1/admin`, derrière `StaffGuard`.
     StaffAuthController, AdminController, AdminModerationController, AdminContentController, PublicContentController, AdminMemberController, AdminContentsController, PublicLandingController, AdminJourneysController, AdminGuidesController,
     // Module 02 — les référentiels, tenus par CONTENT_ADMIN (§4.2).

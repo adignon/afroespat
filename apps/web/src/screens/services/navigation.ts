@@ -19,7 +19,7 @@ export interface Onglet {
 export type Rubrique = 'logement' | 'emploi' | 'annuaire' | 'mes-annonces' | 'alertes';
 
 const RUBRIQUES: readonly { readonly rubrique: Rubrique; readonly libelle: string; readonly href: string }[] = [
-  { rubrique: 'logement', libelle: 'Logement', href: '/services/logement' },
+  // Logement mis en pause (2026-12-02) : { rubrique: 'logement', libelle: 'Logement', href: '/services/logement' },
   { rubrique: 'emploi', libelle: 'Emploi', href: '/services/emploi' },
   { rubrique: 'annuaire', libelle: 'Annuaire', href: '/services/annuaire' },
   { rubrique: 'mes-annonces', libelle: 'Mes annonces', href: '/services/mes-annonces' },
