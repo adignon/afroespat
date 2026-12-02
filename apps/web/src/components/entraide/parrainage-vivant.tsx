@@ -329,7 +329,8 @@ export function ListeParrains({ variante }: { readonly variante: 'bureau' | 'mob
         <Filtre libelle="Ville" valeur={ville} options={villes} onChoisir={setVille} />
         <Filtre libelle="Langue" valeur={langue} options={langues} onChoisir={setLangue} />
         <Filtre libelle={mobile ? 'Parcours' : 'Type de parcours'} valeur={modele} options={modeles.map((m) => ({ id: m.code, nom: m.nom }))} onChoisir={setModele} />
-        {mobile ? null : <Filtre libelle="Pays" valeur={pays} options={payss} onChoisir={setPays} />}
+        {/* Aussi sur mobile : le filtre « Pays » n'y était pas posé, alors que le serveur et « Tout effacer » le gèrent déjà. */}
+        <Filtre libelle="Pays" valeur={pays} options={payss} onChoisir={setPays} />
         {aucunFiltre ? null : (
           <button
             type="button"

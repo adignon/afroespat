@@ -32,6 +32,14 @@ export default defineConfig({
     },
   },
   test: {
+    /**
+     * Node ≥ 22 expose un `localStorage` natif (stockage web expérimental) qui, sans fichier de stockage, masque celui
+     * de jsdom : les tests voyaient `localStorage` indéfini (« Cannot read properties of undefined (reading 'clear') »).
+     * On désactive ce stockage natif dans les processus de test ; l'option n'existe qu'à partir de Node 22.
+     */
+    ...(Number(process.versions.node.split('.')[0]) >= 22
+      ? { poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } } }
+      : {}),
     include: ['src/**/*.test.{ts,tsx}'],
     exclude: ['e2e/**', 'visual/**', 'node_modules/**'],
     environment: 'jsdom',

@@ -168,7 +168,15 @@ test('un mot de passe faux est refusé sans désigner le champ fautif', async ({
 });
 
 /**
- * LE HTML ARRIVE DÉJÀ REMPLI, et c'est la seule propriété de ce fichier qui ne se
+ * CE QUE LE SERVEUR SERT À UN VISITEUR NON IDENTIFIÉ — DÉCISION : RIEN DE L'ADMINISTRATION.
+ *
+ * `FournisseurEquipe` n'affiche aucun écran avant que la session d'équipe soit connue (un visiteur voyait sinon le
+ * tableau de bord quelques secondes avant d'être renvoyé à la connexion). Le HTML servi est donc le squelette de
+ * chargement « Vérification de la session… », SANS le titre ni la structure d'un écran d'équipe : l'administration
+ * n'est pas indexée, et ne divulgue plus sa forme à qui n'est pas connecté. Ce test remplace l'ancien « le titre est
+ * dans la réponse », que cette décision a rendu faux.
+ *
+ * Ancien énoncé, conservé pour mémoire — LE HTML ARRIVE DÉJÀ REMPLI, propriété de ce fichier qui ne se
  * voit pas à l'écran.
  *
  * `useSearchParams()` force le rendu côté client : la réponse du serveur est alors
@@ -180,15 +188,21 @@ test('un mot de passe faux est refusé sans désigner le champ fautif', async ({
  * l'URL, donc le seul exposé ; les autres sont vérifiés pour que la garde tienne
  * si l'un d'eux devient client un jour.
  */
-test.describe('les écrans d’équipe sont rendus par le SERVEUR', () => {
-  for (const { url, titreServi } of ROUTES.filter((r) => r.titreServi !== null)) {
-    test(`${url} sert son titre dans le HTML, sans JavaScript`, async ({ request }) => {
+// La connexion, elle, se sert normalement : c'est la seule page d'équipe qui n'attend pas la session.
+test('/admin/connexion sert son titre dans le HTML, sans JavaScript', async ({ request }) => {
+  const reponse = await request.get('/admin/connexion');
+  expect(reponse.status()).toBe(200);
+  expect(await reponse.text()).toContain('>Administration</h1>');
+});
+
+test.describe('les écrans d’équipe ne se servent pas avant la session', () => {
+  for (const { url, titreServi } of ROUTES.filter((r) => r.titreServi !== null && r.url !== '/admin/connexion')) {
+    test(`${url} sert le squelette de vérification, sans le contenu de l’écran`, async ({ request }) => {
       const reponse = await request.get(url);
       expect(reponse.status()).toBe(200);
       const html = await reponse.text();
-      expect(html, 'le titre doit être dans la réponse, pas seulement après hydratation').toContain(
-        `>${titreServi}</h1>`,
-      );
+      expect(html, 'le squelette de vérification de session doit être dans la réponse').toContain('Vérification de la session');
+      expect(html, 'le titre de l’écran ne doit pas être servi à un visiteur non identifié').not.toContain(`>${titreServi}</h1>`);
     });
   }
 });
@@ -325,7 +339,7 @@ test('15 §2.1 — le rail est celui de l’équipe, et rien de l’application 
    */
   await visiter(page, '/admin/reglages');
 
-  const rail = page.locator('[data-frame="desktop"] nav');
+  const rail = page.locator('[data-frame="desktop"] nav[aria-label="Administration"]');
   await expect(rail).toBeVisible();
   const boite = await rail.boundingBox();
   // Le rail vit dans une colonne de 240 px, moins ses 16 px de marge de chaque côté.

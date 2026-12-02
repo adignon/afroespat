@@ -2,6 +2,11 @@ import { resolve } from 'node:path';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
+// La suite appelle des dizaines de fois les mêmes routes depuis la même IP : la limite de débit y est COUPÉE, quelle
+// que soit la valeur du `.env` local (qui peut refléter la production). `rate-limit.int.test.ts` fournit sa propre
+// configuration et n'en dépend pas. Posé AVANT `loadEnvFile`, qui n'écrase jamais une variable déjà définie.
+process.env['RATE_LIMIT_ENABLED'] = 'false';
+
 try {
   process.loadEnvFile(resolve(__dirname, '..', '..', '.env'));
 } catch {

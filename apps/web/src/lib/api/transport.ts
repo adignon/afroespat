@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { apiErrorBodySchema } from '@app/shared';
+import { debutLecture } from '../activite-reseau';
 import { ApiError, ApiNetworkError, ApiShapeError, parseRetryAfter } from './errors';
 
 /**
@@ -77,6 +78,11 @@ export interface RequestOptions {
   /** T4 §5 : `Idempotency-Key` sur les créations sensibles, rejouable 24 h. */
   readonly idempotencyKey?: string;
   readonly signal?: AbortSignal;
+  /**
+   * Lecture de FOND (pastilles de la barre haute, polling de repli) : elle ne retient pas le voile de chargement d'une
+   * page. À poser sur toute lecture qui ne sert pas le contenu de l'écran. Sans effet sur une écriture.
+   */
+  readonly arrierePlan?: boolean;
 }
 
 export interface TransportConfig {
@@ -130,6 +136,28 @@ export interface TransportConfig {
  * connexion d'équipe, que le client membre ne sait pas faire.
  */
 const REFRESHABLE_401 = new Set(['TOKEN_STALE', 'UNAUTHENTICATED']);
+
+/** Attente maximale acceptée avant de rejouer une lecture refusée pour débit. Au-delà, l'erreur remonte. */
+const ATTENTE_MAX_429_MS = 5_000;
+
+/** Attend `ms` ; rend `false` si l'appel a été annulé entre-temps (on ne rejoue alors pas). */
+function attendre(ms: number, signal: AbortSignal | undefined): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal?.aborted === true) {
+      resolve(false);
+      return;
+    }
+    const minuteur = setTimeout(() => {
+      signal?.removeEventListener('abort', surAnnulation);
+      resolve(true);
+    }, ms);
+    function surAnnulation(): void {
+      clearTimeout(minuteur);
+      resolve(false);
+    }
+    signal?.addEventListener('abort', surAnnulation, { once: true });
+  });
+}
 
 export function createTransport(config: TransportConfig): Transport {
   const { base, domainPrefix, credentials, assertPath } = config;
@@ -241,11 +269,58 @@ export function createTransport(config: TransportConfig): Transport {
     }
   }
 
-  async function request<S extends z.ZodTypeAny>(
+  /**
+   * Les LECTURES identiques EN VOL partagent une seule requête.
+   *
+   * Plusieurs composants d'une même page demandent souvent la même ressource au même instant (barre haute, fil,
+   * compteurs) : chacun coûtait une unité du budget de 120 requêtes/min. La clé est « méthode + chemin », et seules
+   * les lectures SANS `signal` sont partagées — un appel annulable ne doit pas être annulé pour les autres. Le
+   * schéma n'entre pas dans la clé : deux schémas pour un même chemin seraient un désaccord de code, et la lecture
+   * partagée est validée par le premier ; l'entrée disparaît dès que la requête se termine, succès ou échec.
+   */
+  const enVol = new Map<string, Promise<unknown>>();
+
+  /**
+   * Lance l'appel en l'ANNONÇANT à `activite-reseau` : c'est ce qui permet au voile de chargement de savoir qu'une page
+   * attend encore des données. Seules les lectures de contenu comptent ; une relecture de fond (`arrierePlan`) ne
+   * retient jamais un écran.
+   */
+  function lancer<S extends z.ZodTypeAny>(
+    method: HttpMethod,
+    path: string,
+    schema: S,
+    options: RequestOptions,
+  ): Promise<z.infer<S>> {
+    const fin = method === 'GET' && options.arrierePlan !== true ? debutLecture() : null;
+    const promesse = execute(method, path, schema, options);
+    if (fin !== null) void promesse.then(fin, fin);
+    return promesse;
+  }
+
+  function request<S extends z.ZodTypeAny>(
     method: HttpMethod,
     path: string,
     schema: S,
     options: RequestOptions = {},
+  ): Promise<z.infer<S>> {
+    if (method !== 'GET' || options.signal !== undefined) return lancer(method, path, schema, options);
+    // Le fond et le contenu ne partagent pas une requête : une lecture de fond n'est pas comptée par le voile, et
+    // une page qui s'y accrocherait serait déclarée prête trop tôt.
+    const cle = `${options.arrierePlan === true ? 'fond ' : ''}${method} ${domainPrefix}${path}`;
+    const deja = enVol.get(cle);
+    if (deja !== undefined) return deja;
+    const promesse = lancer(method, path, schema, options).finally(() => {
+      enVol.delete(cle);
+    });
+    enVol.set(cle, promesse);
+    return promesse;
+  }
+
+  async function execute<S extends z.ZodTypeAny>(
+    method: HttpMethod,
+    path: string,
+    schema: S,
+    options: RequestOptions,
   ): Promise<z.infer<S>> {
     assertPath(path);
 
@@ -255,6 +330,22 @@ export function createTransport(config: TransportConfig): Transport {
     }
 
     let response = await attempt(method, path, options);
+
+    /**
+     * `429` SUR UNE LECTURE : UN SEUL NOUVEL ESSAI, après l'attente que le serveur a dite.
+     *
+     * Une lecture est sans effet : la rejouer ne peut pas créer de doublon. Le délai vient de `Retry-After` et il est
+     * BORNÉ — au-delà de `ATTENTE_MAX_429_MS` (une limite à l'heure, par exemple), attendre ferait pendre l'écran :
+     * l'erreur remonte et l'écran affiche le délai réel (`rateLimitMessage`). Les écritures ne sont JAMAIS rejouées
+     * ici : un `POST` refusé pour débit n'a pas tourné, mais c'est à la personne de décider de le renvoyer.
+     */
+    if (response.status === 429 && method === 'GET') {
+      const attente = parseRetryAfter(response.headers.get('retry-after'));
+      if (attente !== null && attente * 1000 <= ATTENTE_MAX_429_MS) {
+        const reprise = await attendre(Math.max(attente * 1000, 500) + Math.random() * 400, options.signal);
+        if (reprise) response = await attempt(method, path, options);
+      }
+    }
 
     if (response.status === 401 && credentials.kind === 'bearer' && !credentials.isDead()) {
       const failure = await readErrorBody(response);

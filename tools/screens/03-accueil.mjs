@@ -7257,6 +7257,37 @@ export const screens = [
        */
       { marker: 'M12 5v14M5 12h14', modal: 'A12C', frames: ['Mobile'], label: 'Contribuer' },
     ],
+    /**
+     * ── LES ONGLETS DE LA FICHE VILLE NE PERDENT PLUS LEUR COQUE ────────────────────
+     *
+     * Le porteur, capture à l'appui : « quand je clique sur une tab, toutes les autres éléments de la page disparaissent ».
+     * Les planches A12T (Bons plans, Produits du pays, Témoignages) sont la « zone de contenu seule » de cette fiche : la
+     * maquette ne redessine ni le menu de gauche ni la barre haute, déjà dessinés ICI, sur la planche « Budgets réels ».
+     * Mêmes deux emprunts que pour A08 (voir plus haut) : le menu de gauche et la barre haute, montés par
+     * `ville-screen.tsx` AUTOUR de la planche d'onglet. Rien n'est redessiné ; la source reste ce cadre, au caractère près.
+     * Rien n'est extrait du cadre mobile : ses planches sont des téléphones complets, barre basse comprise.
+     */
+    regions: [
+      {
+        nom: 'ChromeGauche',
+        cadres: ['Desktop'],
+        prises: ['rail', 'panelVilles'],
+        type: 'VilleData',
+        freres: 1,
+        why: 'Le menu de gauche de A12, monté autour des planches d’onglet de la fiche ville — la maquette ne le redessine pas, et c’est donc un emprunt, pas un dessin.',
+        debut:
+          '<div data-zone="gauche" style={{ width: "400px", flexShrink: "0", display: "flex", flexDirection: "column", padding: "0 24px", position: "sticky", top: "0", alignSelf: "flex-start", maxHeight: "100vh", overflowY: "auto" }}>',
+      },
+      {
+        nom: 'BarreHaute',
+        cadres: ['Desktop'],
+        prises: [],
+        type: 'VilleData',
+        freres: 1,
+        why: 'La barre haute de A12 (en-tête global) — recherche, créer, messages, notifications, pastille — montée au-dessus des planches d’onglet, qui ne la dessinent pas.',
+        debut: '<header data-entete-globale="" ',
+      },
+    ],
     frames: [{ width: 1440, name: 'Desktop' }, fromMob(8)],
   },
 

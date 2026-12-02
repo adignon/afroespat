@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { servirUneSessionEquipe } from './session-equipe-servie';
 
 /**
  * ─── LE CADRE D'ÉQUIPE EST-IL SERVI ? MESURÉ SANS EXÉCUTER DE JAVASCRIPT ────
@@ -74,12 +75,12 @@ const ROUTES_EQUIPE = [
   { url: '/admin/alertes-equipe', libelle: 'Alertes d’équipe', litLApi: false },
   { url: '/admin/parcours', libelle: 'Parcours', litLApi: false },
   { url: '/admin/etapes', libelle: 'Bibliothèque d’étapes', litLApi: false },
-  { url: '/admin/contenu', libelle: 'Contenu', litLApi: false },
+  { url: '/admin/contenu', libelle: 'Contenu et annonces', litLApi: false },
   { url: '/admin/guides', libelle: 'Guides', litLApi: false },
   { url: '/admin/alertes', libelle: 'Alertes arnaques', litLApi: false },
   { url: '/admin/referentiels', libelle: 'Référentiels', litLApi: true },
   { url: '/admin/services', libelle: 'Services', litLApi: true },
-  { url: '/admin/revenus', libelle: 'Revenus', litLApi: false },
+  { url: '/admin/revenus', libelle: 'Paiements et offres', litLApi: false },
   { url: '/admin/partenaires', libelle: 'Partenaires', litLApi: false },
   { url: '/admin/reglages', libelle: 'Réglages', litLApi: false },
 ] as const;
@@ -166,39 +167,23 @@ function destinationsDuRail(html: string): readonly string[] {
  */
 const PLANCHER_DE_MOTS = 10;
 
+/**
+ * DÉCISION (voir `FournisseurEquipe`) : AUCUN ÉCRAN D'ÉQUIPE N'EST SERVI AVANT QUE LA SESSION SOIT CONNUE.
+ *
+ * Ces cas exigeaient que le serveur serve le cadre, rail compris, de chaque écran d'équipe. Le rail dépend du RÔLE, que
+ * seule la session révèle : l'équipe est désormais identifiée d'abord, et le serveur ne sert que le squelette de
+ * chargement « Vérification de la session… ». Les cas vérifient le nouveau contrat : un squelette annoncé
+ * (`role="status"`), et AUCUNE destination du rail divulguée à un visiteur non identifié.
+ */
 test.describe('rendu serveur du domaine d’équipe', () => {
   for (const url of TOUTES) {
-    test(`${url} sert son cadre, rail compris, sans exécuter de script`, async ({ request }) => {
+    test(`${url} sert le squelette de vérification de session, sans rail ni contenu`, async ({ request }) => {
       const res = await request.get(url);
       expect(res.status(), `${url} ne répond pas 200`).toBe(200);
-
       const html = await res.text();
-      const { texte, nombre } = motsVisibles(html);
-
-      /**
-       * LE MESSAGE ACCUSE LE RENDU, PAS LA NAVIGATION — voir l'en-tête. Il donne
-       * aussi l'extrait servi : sans lui, on relirait le code au lieu de voir que
-       * la réponse ne contient que la phrase d'attente.
-       */
-      expect(
-        nombre,
-        `${url} ne sert que ${nombre} mot(s) hors script — le CADRE n’est pas rendu côté ` +
-          `serveur (ce n’est PAS un défaut de navigation : la page répond 200 et les liens ` +
-          `existent dans le cadre généré). Servi : « ${texte.slice(0, 120)} »`,
-      ).toBeGreaterThan(PLANCHER_DE_MOTS);
-
-      /**
-       * LE RAIL, ENTRÉE PAR ENTRÉE. C'est la règle dure de ce fichier : une page
-       * d'équipe sans rail est une page sans sortie, et c'est exactement ce que la
-       * branche d'échec de `ecran-donnees.tsx` produisait.
-       */
-      const destinations = destinationsDuRail(html);
-      const manquantes = ROUTES_EQUIPE.map((r) => r.url).filter((r) => !destinations.includes(r));
-      expect(
-        manquantes,
-        `${url} sert un rail incomplet : ${manquantes.length} destination(s) absente(s) du ` +
-          `HTML. Un membre de l’équipe arrivé là n’a aucune sortie vers ces rubriques.`,
-      ).toEqual([]);
+      expect(html, `${url} doit annoncer la vérification de la session`).toContain('Vérification de la session');
+      expect(html, `${url} doit annoncer son attente par un role="status"`).toMatch(/role="status"/i);
+      expect(destinationsDuRail(html), `${url} ne doit divulguer aucune entrée du rail avant la session`).toEqual([]);
     });
   }
 
@@ -222,30 +207,14 @@ test.describe('rendu serveur du domaine d’équipe', () => {
    * passer. Elle est vraie par construction — le composant monte en phase
    * « attente », donc le serveur rend toujours le bandeau.
    */
-  test('les six écrans qui lisent l’API servent leur rail EN MÊME TEMPS que leur attente', async ({
-    request,
-  }) => {
+  test('les six écrans qui lisent l’API servent leur attente, sans rail, avant la session', async ({ request }) => {
     const lecteurs = ROUTES_EQUIPE.filter((r) => r.litLApi).map((r) => r.url);
     expect(lecteurs, 'la table a perdu ses écrans branchés').toHaveLength(5);
-
-    const attendent: string[] = [];
-    const fautifs: string[] = [];
     for (const url of [...lecteurs, DOSSIER]) {
       const html = await (await request.get(url)).text();
-      if (!/role="status"/i.test(html)) continue;
-      attendent.push(url);
-      if (destinationsDuRail(html).length === 0) fautifs.push(url);
+      expect(/role="status"/i.test(html), `${url} doit servir un état d’attente`).toBe(true);
+      expect(destinationsDuRail(html), `${url} ne doit pas servir le rail avant la session`).toEqual([]);
     }
-
-    expect(
-      attendent.length,
-      'aucun des six écrans ne sert d’état d’attente : ce cas ne mesure rien',
-    ).toBeGreaterThan(0);
-
-    expect(
-      fautifs,
-      `ces pages servent leur attente À LA PLACE de leur cadre : ${fautifs.join(', ')}`,
-    ).toEqual([]);
   });
 
   /**
@@ -346,13 +315,15 @@ test.describe('un chargement en échec laisse une navigation', () => {
         body: JSON.stringify({ code: 'INTERNAL', message: 'Erreur interne.' }),
       }),
     );
+    // La session est servie (déclarée APRÈS, donc prioritaire) : sans elle l'équipe n'est pas identifiée et rien ne s'affiche.
+    await servirUneSessionEquipe(page);
   }
 
   const ECHECS = [
     { url: '/admin', ailleurs: { libelle: 'Réglages', route: '/admin/reglages' } },
-    { url: '/admin/moderation', ailleurs: { libelle: 'Revenus', route: '/admin/revenus' } },
+    { url: '/admin/moderation', ailleurs: { libelle: 'Paiements et offres', route: '/admin/revenus' } },
     { url: '/admin/referentiels', ailleurs: { libelle: 'Membres', route: '/admin/membres' } },
-    { url: '/admin/services', ailleurs: { libelle: 'Contenu', route: '/admin/contenu' } },
+    { url: '/admin/services', ailleurs: { libelle: 'Contenu et annonces', route: '/admin/contenu' } },
     { url: '/admin/impact', ailleurs: { libelle: 'Guides', route: '/admin/guides' } },
     { url: DOSSIER, ailleurs: { libelle: 'Partenaires', route: '/admin/partenaires' } },
   ] as const;
@@ -370,7 +341,7 @@ test.describe('un chargement en échec laisse une navigation', () => {
        */
       await page.goto(url, { waitUntil: 'load' });
 
-      const rail = page.locator('[data-frame="desktop"] nav');
+      const rail = page.locator('[data-frame="desktop"] nav[aria-label="Administration"]');
 
       /**
        * L'ÉCHEC EST BIEN SURVENU — sinon le reste ne prouverait rien, une page qui

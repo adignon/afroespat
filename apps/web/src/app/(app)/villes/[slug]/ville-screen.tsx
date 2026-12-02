@@ -11,6 +11,8 @@ import { A12CDesktopProduit } from '@/screens/a12c/desktopproduit.generated';
 import { A12CDesktopBudget } from '@/screens/a12c/desktopbudget.generated';
 import { A12Desktop } from '@/screens/a12/desktop.generated';
 import { A12Mobile } from '@/screens/a12/mobile.generated';
+import { A12ChromeGaucheDesktop } from '@/screens/a12/chromegauche-desktop.generated';
+import { A12BarreHauteDesktop } from '@/screens/a12/barrehaute-desktop.generated';
 import { A12TBonsPlans } from '@/screens/a12t/bonsplans.generated';
 import { A12TProduits } from '@/screens/a12t/produits.generated';
 import { A12TTemoignages } from '@/screens/a12t/temoignages.generated';
@@ -70,6 +72,33 @@ const BOARD: React.CSSProperties = {
   flexDirection: 'column',
   gap: '14px',
   width: '100%',
+};
+
+/**
+ * LA COQUE DE A12, AUTOUR DES PLANCHES D'ONGLET (mêmes deux styles que `reseau-screen.tsx`, recopiés de la maquette).
+ *
+ * Le porteur, capture à l'appui : « quand je clique sur une tab, toutes les autres éléments de la page disparaissent ».
+ * Les planches « Bons plans », « Produits du pays » et « Témoignages » sont la ZONE DE CONTENU seule : la maquette ne
+ * redessine ni le menu de gauche ni la barre haute, qu'elle dessine sur « Budgets réels ». Elles étaient montées nues, sans
+ * rail, sans barre, sans panneau. `regions:` (A12, `tools/screens/03-accueil.mjs`) extrait ces deux morceaux du cadre
+ * complet, et on les monte ici autour de la planche — rien n'est redessiné. Le cadre mobile n'en reçoit aucun : ses
+ * planches sont des téléphones complets, barre basse comprise.
+ */
+const COLONNE_DROITE: React.CSSProperties = {
+  flex: '1',
+  minWidth: '0',
+  display: 'flex',
+  flexDirection: 'column',
+  paddingRight: '24px',
+};
+
+const ZONE_CONTENU: React.CSSProperties = {
+  flex: '1',
+  padding: '12px 0 24px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '16px',
+  maxWidth: '1036px',
 };
 
 /** L'URL `?contribution=` ouvre la fenêtre sur un genre et une étape. */
@@ -180,7 +209,23 @@ function FicheVille({
     <div onClick={onOuvrir}>
       <ScreenFrames
         screen={complet ? 'A12' : `A12T-${onglet}`}
-        desktop={complet ? planche.desktop(data) : <div style={BOARD}>{planche.desktop(data)}</div>}
+        desktop={
+          complet ? (
+            planche.desktop(data)
+          ) : (
+            <>
+              <A12ChromeGaucheDesktop {...data} />
+              <div style={COLONNE_DROITE}>
+                {/* La barre haute est l'en-tête global (fixe, hors du flux) : l'espace de 64 px est posé ici. */}
+                <A12BarreHauteDesktop />
+                <div style={{ height: '64px', flexShrink: 0 }} />
+                <div data-zone="contenu" style={ZONE_CONTENU}>
+                  <div style={BOARD}>{planche.desktop(data)}</div>
+                </div>
+              </div>
+            </>
+          )
+        }
         mobile={planche.mobile(data)}
       />
       <Modal

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { CartesChargement } from './cartes-chargement';
 import { useEffect, useState, type CSSProperties } from 'react';
 import {
   CONNECTION_MESSAGE_MIN,
@@ -184,7 +185,7 @@ export function SuggestionsParrains({ actif }: { readonly actif: boolean }) {
 
   if (!actif) return null;
   const texte: CSSProperties = { marginTop: '12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5D6B66' };
-  if (etat === 'chargement') return <div style={texte} role="status">Chargement…</div>;
+  if (etat === 'chargement') return <div style={{ marginTop: '12px' }}><CartesChargement libelle="Chargement des suggestions…" forme="ligne" nombre={2} compact /></div>;
   if (etat === 'echec') return <div style={texte} role="alert">Les suggestions ne se sont pas chargées. Rechargez la page pour réessayer.</div>;
   if (lignes.length === 0) {
     return (
@@ -195,7 +196,7 @@ export function SuggestionsParrains({ actif }: { readonly actif: boolean }) {
   }
   return (
     <>
-      <div style={{ ...texte, marginTop: '10px', fontSize: '11.5px', color: '#8A958F' }}>Personne en ligne : voici qui vous pourriez contacter.</div>
+      <div style={{ ...texte, marginTop: '10px', fontSize: '11.5px', color: '#8A958F' }}>Personne n’est en ligne pour le moment. Voici des personnes que vous pourriez contacter.</div>
       {lignes.map((l) => (
         <div key={l.cle} data-parrain-suggestion="" style={{ display: 'flex', alignItems: 'center', gap: '11px', marginTop: '12px' }}>
           <Link

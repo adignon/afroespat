@@ -919,6 +919,39 @@ describe('administration (15)', () => {
         .expect(401);
     });
 
+    it('réinitialiser le 2FA efface le secret, coupe les sessions et laisse une trace ; réservé aux SUPER_ADMIN', async () => {
+      const actor = await as('SUPER_ADMIN');
+      const target = await as('MODERATOR');
+      const intrus = await as('SUPPORT');
+      const avant = await prisma.staffUser.findUniqueOrThrow({ where: { id: target.staffId }, select: { totpSecretEncrypted: true } });
+      expect(avant.totpSecretEncrypted.length).toBeGreaterThan(0);
+
+      // Un rôle qui n'administre pas l'équipe ne peut pas le faire.
+      await request(httpServer(app))
+        .post(`/v1/admin/staff/${target.staffId}/totp/reset`)
+        .set('cookie', intrus.cookie)
+        .expect(403);
+      // Un compte inconnu : 404, pas une trace fantôme.
+      await request(httpServer(app))
+        .post('/v1/admin/staff/00000000-0000-7000-8000-000000000000/totp/reset')
+        .set('cookie', actor.cookie)
+        .expect(404);
+
+      await request(httpServer(app))
+        .post(`/v1/admin/staff/${target.staffId}/totp/reset`)
+        .set('cookie', actor.cookie)
+        .expect(201);
+
+      const apres = await prisma.staffUser.findUniqueOrThrow({ where: { id: target.staffId }, select: { totpSecretEncrypted: true } });
+      expect(apres.totpSecretEncrypted.length).toBe(0);
+      expect(await prisma.staffSession.count({ where: { staffId: target.staffId, revokedAt: null } })).toBe(0);
+      await request(httpServer(app)).get('/v1/admin/moderation/cases').set('cookie', target.cookie).expect(401);
+
+      const trace = await auditRows(target.staffId, AUDIT_ACTIONS.staffTotpReset);
+      expect(trace).toHaveLength(1);
+      expect(trace[0]?.metadata).toMatchObject({ self: false });
+    });
+
     /** §2.2 : « ne peut pas retirer son propre rôle ni supprimer son compte s'il est le dernier ». */
     it('protège le dernier SUPER_ADMIN et interdit de changer son propre rôle', async () => {
       const actor = await as('SUPER_ADMIN');
@@ -1864,6 +1897,7 @@ describe('administration (15)', () => {
       'PUT /v1/admin/settings/{key}',
       'POST /v1/admin/staff',
       'PATCH /v1/admin/staff/{id}',
+      'POST /v1/admin/staff/{id}/totp/reset',
       'POST /v1/admin/users/{id}/revoke-sessions',
       'POST /v1/admin/users/{id}/deactivate',
       'POST /v1/admin/users/{id}/reactivate',

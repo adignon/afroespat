@@ -16,6 +16,23 @@ import { ApiError } from './api-error';
  * `400 VALIDATION_FAILED` avec `details.fields: [{ path, code }]`.
  */
 /**
+ * `instanceof ZodError` NE SUFFIT PAS — et son échec transforme une erreur de saisie en `500`.
+ *
+ * `zod` 3.25 livre deux constructions (CommonJS et ES module) qui ne partagent pas leurs classes. Les schémas de
+ * `@app/shared` sont chargés par une construction, ce fichier par l'autre, selon la façon dont l'API est lancée
+ * (`node dist/main.js` contre les tests). Une `ZodError` levée par un schéma partagé n'est alors PAS une instance de
+ * la `ZodError` importée ici : `instanceof` répond faux, l'erreur est relancée telle quelle, et l'API répond
+ * `500 INTERNAL_ERROR` à tout corps invalide au lieu de `400 VALIDATION_FAILED`. Mesuré sur l'API compilée :
+ * `POST /v1/auth/otp/request` avec un corps vide → 500. On reconnaît donc l'erreur à sa forme.
+ */
+function estErreurZod(error: unknown): error is ZodError {
+  if (error instanceof ZodError) return true;
+  if (typeof error !== 'object' || error === null) return false;
+  const candidat = error as { name?: unknown; issues?: unknown };
+  return candidat.name === 'ZodError' && Array.isArray(candidat.issues);
+}
+
+/**
  * Deux paramètres de type, et non un seul : un schéma qui transforme — coercion
  * d'un nombre, `"true"` vers un booléen, date ISO vers `Date` — a un type
  * d'entrée différent de son type de sortie. Les confondre interdit justement les
@@ -31,7 +48,7 @@ export class ZodValidationPipe<Output, Input = unknown>
     try {
       return this.schema.parse(value);
     } catch (error) {
-      if (error instanceof ZodError) {
+      if (estErreurZod(error)) {
         throw ApiError.validation(
           error.issues.map((issue) => ({
             path: issue.path.join('.'),

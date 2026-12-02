@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { FournisseurEquipe } from '@/components/admin/session-equipe';
+import { NavigationDouce } from '@/components/navigation-douce';
 import './admin.css';
 
 /**
@@ -57,6 +58,7 @@ export const metadata: Metadata = {
 export default function AdminLayout({ children }: { readonly children: React.ReactNode }) {
   return (
     <FournisseurEquipe>
+      <NavigationDouce />
       <div data-admin="">
         {/* Premier élément focalisable : un Tab depuis l'adresse mène ici, Entrée saute le rail et la barre. */}
         <a className="admin-evitement" href="#contenu-admin">

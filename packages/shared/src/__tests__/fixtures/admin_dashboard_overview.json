@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-11-01T10:00:00.000Z",
+  "alerts": {
+    "moderationOverdue": { "count": 0 },
+    "proPending": { "count": 0 },
+    "citiesToActivate": { "count": 0, "names": [] },
+    "unreadStaffAlerts": 0
+  },
+  "keyIndicator": {
+    "percent": null,
+    "target": 30,
+    "variationPoints": null,
+    "members": null,
+    "present": null,
+    "measuredAt": null,
+    "byCity": [],
+    "weekly": []
+  },
+  "moderation": { "queue": 0, "slaComplianceRate": null, "resolvedSampleSize": 0 },
+  "mentorship": { "active": 0, "averageRating": null, "ratingCount": 0 },
+  "events": { "thisMonth": 0, "checkedInThisMonth": 0 },
+  "communities": { "active": 0, "interest": 0 }
+}

@@ -1,3 +1,5 @@
+import { CartesChargement, type FormeCartes } from './cartes-chargement';
+
 /**
  * ╔════════════════════════════════════════════════════════════════════════════╗
  * ║ L'ÉTAT VIDE D'UNE SECTION — DANS LA CARTE, À LA PLACE DE LA LISTE          ║
@@ -20,6 +22,18 @@
  * `#5D6B66` et les 13 px —, et rien d'autre n'est dessiné : ni icône, ni cadre,
  * puisque la maquette ne dessine aucun état vide pour ces listes.
  */
+/**
+ * Une phrase « Chargement de… » n'est PAS un état vide : c'est une section qui attend ses données. Elle s'affiche
+ * en cartes de chargement (voir `cartes-chargement.tsx`), dans la forme de ce qu'elle annonce, et la phrase reste
+ * lisible pour les lecteurs d'écran. Tous les écrans qui disaient « Chargement du fil… » en profitent sans changer.
+ */
+function formeDeChargement(texte: string, compact: boolean): FormeCartes {
+  const t = texte.toLowerCase();
+  if (/membre|contact|profil|conversation|notification|r[eé]seaux|parcours|stories|propositions|commentaires|[eé]mojis/.test(t)) return 'ligne';
+  if (/fiche|ville|agenda|[eé]v[eé]nement|guide|compte/.test(t)) return 'fiche';
+  return compact ? 'ligne' : 'carte';
+}
+
 export function EtatVide({
   texte,
   compact = false,
@@ -27,6 +41,9 @@ export function EtatVide({
   readonly texte: string;
   readonly compact?: boolean;
 }) {
+  if (/^chargement/i.test(texte.trim())) {
+    return <CartesChargement libelle={texte} forme={formeDeChargement(texte, compact)} compact={compact} />;
+  }
   return (
     <p
       role="status"

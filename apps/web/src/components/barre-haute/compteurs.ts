@@ -76,8 +76,9 @@ async function demander(): Promise<CompteursBarre> {
    * surtout, elle ne doit pas disparaître parce qu'un compteur manque.
    */
   const [conversations, notifications] = await Promise.allSettled([
-    memberApi.get('/conversations', conversationsResponseSchema),
-    memberApi.get('/notifications', notificationsResponseSchema),
+    // `arrierePlan` : les pastilles ne font pas partie du contenu de la page, elles ne retiennent pas le voile.
+    memberApi.get('/conversations', conversationsResponseSchema, { arrierePlan: true }),
+    memberApi.get('/notifications', notificationsResponseSchema, { arrierePlan: true }),
   ]);
   return {
     messages: conversations.status === 'fulfilled' ? conversations.value.meta.unreadTotal : 0,

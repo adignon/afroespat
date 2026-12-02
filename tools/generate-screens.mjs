@@ -44,6 +44,13 @@ import { ADAPTATIONS_VILLES_VIVANT, AJOUTS_VILLES_VIVANT } from './adaptations/v
 import { ADAPTATIONS_INSCRIPTION_VIVANTE } from './adaptations/inscription-vivante.mjs';
 import { ADAPTATIONS_SERVICES_COMPLEMENTS, AJOUTS_SERVICES_COMPLEMENTS } from './adaptations/services-complements-vivants.mjs';
 import { ADAPTATIONS_ZONES } from './adaptations/zones-mise-en-page.mjs';
+import { AG_E01_PANNEAU_HAUTEUR } from './adaptations/agenda-panneau-hauteur.mjs';
+import { K02_SOI_SANS_GESTES } from './adaptations/profil-soi-sans-gestes.mjs';
+import { ADAPTATIONS_NOTIFICATIONS_MOBILE, AJOUTS_NOTIFICATIONS_MOBILE } from './adaptations/notifications-mobile.mjs';
+import { ADAPTATIONS_PROFIL_MOBILE, AJOUTS_PROFIL_MOBILE } from './adaptations/profil-mobile-champs.mjs';
+import { ADAPTATIONS_EVENEMENT_MOBILE, AJOUTS_EVENEMENT_MOBILE } from './adaptations/evenement-mobile-champs.mjs';
+import { ADAPTATIONS_RESEAU_MOBILE } from './adaptations/reseau-mobile-champs.mjs';
+import { ADAPTATIONS_AIDER_MOBILE } from './adaptations/aider-mobile-tri.mjs';
 import { ADAPTATIONS_DONNEES_VIVES, AJOUTS_DONNEES_VIVES } from './adaptations/donnees-vives.mjs';
 import { ADAPTATIONS_COMPTE_SUPPRESSION, AJOUTS_COMPTE_SUPPRESSION } from './adaptations/compte-suppression-vivante.mjs';
 import {
@@ -18301,6 +18308,12 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_ENTRAIDE_VIVANT,
     // Lot B : l'email et le push de K07 (tools/adaptations/exploitation-vivante.mjs).
     ...ADAPTATIONS_EXPLOITATION_VIVANTE,
+    // K07 mobile : la matrice complète des catégories de notification (tools/adaptations/notifications-mobile.mjs).
+    ...ADAPTATIONS_NOTIFICATIONS_MOBILE,
+    // K01 mobile : Nom, Pseudo, Phase, Arrivée, Pays, Statut, visibilité, photo (tools/adaptations/profil-mobile-champs.mjs).
+    ...ADAPTATIONS_PROFIL_MOBILE,
+    // E03 mobile : Description, Ville, Fin, réseau, couverture (tools/adaptations/evenement-mobile-champs.mjs).
+    ...ADAPTATIONS_EVENEMENT_MOBILE,
     // Lot A « tout gratuit » : en dernier, ses motifs lisent du JSX déjà branché.
     ...ADAPTATIONS_GRATUIT_VIVANT,
     ...ADAPTATIONS_PARCOURS_VIVANT,
@@ -18339,6 +18352,14 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_ENTETE_GLOBAL,
     // Les rôles de la page (gauche, contenu, droite) : après l'en-tête, qu'il sort de la colonne.
     ...ADAPTATIONS_ZONES,
+    // E01 : le panneau de gauche à la hauteur de l'écran, le calendrier défile dedans (après les zones : il en lit `data-zone`).
+    AG_E01_PANNEAU_HAUTEUR,
+    // K02 : sur son propre profil, ni « Écrire », ni « Recommander », ni « ··· » (après les zones : `contact`, `onEcrire` sont posés).
+    K02_SOI_SANS_GESTES,
+    // A10 mobile : description et recherche de membres à inviter (après les zones : les champs sont déjà branchés).
+    ...ADAPTATIONS_RESEAU_MOBILE,
+    // H04 mobile : le tri « Échéance / Récentes » (tools/adaptations/aider-mobile-tri.mjs).
+    ...ADAPTATIONS_AIDER_MOBILE,
     // W7 : interrupteur à vraie piste, panneau de choix ancré (tools/adaptations/interrupteur-vivant.mjs).
     ...ADAPTATIONS_INTERRUPTEUR_VIVANT,
   ]) {
@@ -19615,6 +19636,9 @@ const AJOUTS = {
   // Lot H — les composants de l'administration vivante.
   ...AJOUTS_ADMIN_VIVANTE,
   ...AJOUTS_AGENDA_VIVANT,
+  ...AJOUTS_NOTIFICATIONS_MOBILE,
+  ...AJOUTS_PROFIL_MOBILE,
+  ...AJOUTS_EVENEMENT_MOBILE,
   ...AJOUTS_BOUTONS_INERTES,
   ...AJOUTS_SERVICES_VIVANT,
   ...AJOUTS_SERVICES_COMPLEMENTS,

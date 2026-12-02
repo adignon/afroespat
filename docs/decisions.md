@@ -2031,3 +2031,7 @@ place de celle qu'on croyait mesurer.
 * **Auto-école retiré**, textes légaux laissés en brouillon, OpenStreetMap pour la carte des villes.
 * **Garde-fou mouvement** : une animation en boucle (`infinite`, ou ligne marquée `motion:loop`) est jugée sur sa période, pas sur le plafond de 300 ms des transitions ; les courbes restent celles de la table.
 * **Rejeu de refresh-token** : strict (spec 01 §13), délai de grâce non retenu tant que le porteur ne le demande pas.
+
+## Limite de débit : plafond global relevé à 300 requêtes/min (2026-11-26)
+
+`DEFAULT_RATE_LIMITS.requestsPerMinute` passe de 120 (§5.5) à 300. Cause : des erreurs 429 sur usage normal (plusieurs lectures par écran + polling de repli). Les écritures restent à 30/min et les seaux de route (OTP, connexion équipe, créations) sont inchangés. Côté client, `transport.ts` rejoue UNE fois une lecture refusée (attente `Retry-After` bornée à 5 s) et partage les lectures identiques en vol ; les écritures ne sont jamais rejouées automatiquement.

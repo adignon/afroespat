@@ -228,3 +228,301 @@ header[data-entete-globale] {
 [data-membres-vue='liste'][data-membres-retour-anime] {
   animation: membres-retour 240ms cubic-bezier(0.16, 1, 0.3, 1) both; /* motion:panelAdvance */
 }
+
+/*
+ * ╔══════════════════════════════════════════════════════════════════════════╗
+ * ║ LE VOILE DE CHARGEMENT : DES CARTES QUI CHARGENT, JAMAIS UNE PAGE VIDE    ║
+ * ╚══════════════════════════════════════════════════════════════════════════╝
+ *
+ * `components/voile-chargement.tsx` couvre la page depuis son arrivée jusqu'à ce que ses lectures soient finies.
+ * Ordinateur : rail à gauche, colonne de cartes au centre, cartes latérales à droite. Mobile : barre haute, cartes
+ * pleine largeur, barre du bas. Le bloc brille d'un reflet lent (reflet sur l'arrière-plan, rien ne se déplace) ;
+ * `prefers-reduced-motion` l'arrête, et le fondu de sortie aussi.
+ */
+.voile-chargement {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none; /* cosmétique : il ne capte ni le pointeur ni le clavier */
+  display: flex;
+  background: #f6f8f7;
+  color: #16211d;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+.voile-chargement[data-etat='sortie'] {
+  opacity: 0;
+  pointer-events: none;
+}
+.voile-sr-seul {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.voile-bloc {
+  background: linear-gradient(90deg, #e9eeec 25%, #f4f7f6 50%, #e9eeec 75%);
+  background-size: 200% 100%;
+  animation: voile-reflet 1.5s ease-in-out infinite; /* motion:loop */
+  border-radius: 8px;
+}
+@keyframes voile-reflet {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.voile-rail {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  width: 248px;
+  flex-shrink: 0;
+  padding: 24px 20px;
+  background: #fff;
+  border-right: 1px solid #e6ebe9;
+}
+.voile-rond {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  margin-bottom: 8px;
+}
+.voile-ligne-rail {
+  height: 38px;
+  border-radius: 12px;
+}
+.voile-colonne {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.voile-barre {
+  height: 60px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  background: #fff;
+  border-bottom: 1px solid #e6ebe9;
+}
+.voile-recherche {
+  flex: 1;
+  max-width: 560px;
+  height: 38px;
+  border-radius: 999px;
+}
+.voile-pastille {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.voile-page {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  padding: 20px 16px;
+}
+.voile-contenu {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.voile-lateral {
+  display: none;
+  width: 320px;
+  flex-direction: column;
+  gap: 14px;
+}
+.voile-titre {
+  width: 180px;
+  height: 26px;
+}
+.voile-puces {
+  display: flex;
+  gap: 8px;
+}
+.voile-puce {
+  width: 84px;
+  height: 32px;
+  border-radius: 999px;
+}
+.voile-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e6ebe9;
+  border-radius: 20px;
+}
+.voile-entete-carte {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.voile-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.voile-avatar-petit {
+  width: 34px;
+  height: 34px;
+}
+.voile-lignes {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.voile-texte {
+  height: 12px;
+  width: 100%;
+}
+.voile-texte-long {
+  width: 86%;
+}
+.voile-texte-moyen {
+  width: 56%;
+}
+.voile-texte-court {
+  width: 34%;
+}
+.voile-visuel {
+  height: 180px;
+  border-radius: 14px;
+}
+.voile-actions-carte {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+}
+.voile-action {
+  width: 72px;
+  height: 30px;
+  border-radius: 999px;
+}
+.voile-bas {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: #fff;
+  border-top: 1px solid #e6ebe9;
+}
+.voile-icone-bas {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+}
+@media (min-width: 1024px) {
+  .voile-rail {
+    display: flex;
+  }
+  .voile-bas {
+    display: none;
+  }
+  .voile-page {
+    padding: 28px 32px;
+  }
+}
+@media (min-width: 1280px) {
+  .voile-lateral {
+    display: flex;
+  }
+}
+@media (max-width: 1023px) {
+  .voile-page {
+    padding-bottom: 80px;
+  }
+  .voile-contenu {
+    max-width: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voile-bloc {
+    animation: none;
+  }
+  .voile-chargement {
+    transition: none;
+  }
+}
+
+/*
+ * Le squelette LOCAL (`VoileLocal`) : une page qui redemande ses données sans changer d'adresse (onglet, filtre). Il
+ * n'apparaît qu'après 250 ms : une réponse rapide ne fait pas clignoter l'écran. Fondu de 150 ms.
+ */
+.voile-chargement[data-local] {
+  opacity: 0;
+  pointer-events: none;
+  animation: voile-entree 0.15s ease 0.25s forwards;
+}
+@keyframes voile-entree {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voile-chargement[data-local] {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/*
+ * La BARRE DE PROGRESSION (`BarreProgression`) : une page qui redemande ses données (onglet, filtre) garde sa coque ; un
+ * trait de 3 px glisse en haut de la fenêtre. Le reflet est un déplacement lent et continu (boucle), arrêté si le système
+ * demande moins de mouvement.
+ */
+.barre-progression {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(22, 120, 94, 0.15);
+}
+.barre-progression-trait {
+  display: block;
+  height: 100%;
+  width: 40%;
+  background: #16785e;
+  border-radius: 999px;
+  animation: barre-progression-glisse 1.2s ease-in-out infinite; /* motion:loop */
+}
+@keyframes barre-progression-glisse {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barre-progression-trait {
+    animation: none;
+    width: 100%;
+    opacity: 0.6;
+  }
+}

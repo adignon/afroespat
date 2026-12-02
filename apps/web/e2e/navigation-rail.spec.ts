@@ -68,6 +68,12 @@ test.skip(({ viewport }) => (viewport?.width ?? 0) < 1024, 'piloté par le test'
  * « qui suis-je ? » est donc servie, au format exact du contrat (`adminStaffSessionResponseSchema`).
  */
 async function servirUneSessionEquipe(page: Page): Promise<void> {
+  // FILET, déclaré EN PREMIER donc de priorité minimale : toute lecture d'équipe qu'un écran ajoute et que ce fichier ne sert
+  // pas répond vide au lieu d'atteindre l'API réelle, où l'absence de vraie session ferait un `401` — que le client lit
+  // comme « session perdue » et renvoie vers la connexion, rail compris. Ce fichier éprouve la NAVIGATION, pas les données.
+  await page.route('**/v1/admin/**', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) }),
+  );
   await page.route('**/v1/admin/auth/session', (r) =>
     r.fulfill({
       status: 200,
@@ -89,7 +95,7 @@ async function visiter(page: Page, url: string): Promise<void> {
 }
 
 /** Le rail, et lui seul : le `<nav>` du cadre d'ordinateur. */
-const rail = (page: Page) => page.locator('[data-frame="desktop"] nav');
+const rail = (page: Page) => page.locator('[data-frame="desktop"] nav[aria-label="Administration"]');
 
 /**
  * Les neuf entrées, avec la route que `tools/screens/10-administration.mjs`
@@ -106,12 +112,12 @@ const ENTREES = [
   { libelle: 'Alertes d’équipe', route: '/admin/alertes-equipe', ecran: 'D17', litLApi: false },
   { libelle: 'Parcours', route: '/admin/parcours', ecran: 'D06', litLApi: false },
   { libelle: 'Bibliothèque d’étapes', route: '/admin/etapes', ecran: 'D07', litLApi: false },
-  { libelle: 'Contenu', route: '/admin/contenu', ecran: 'D12', litLApi: false },
+  { libelle: 'Contenu et annonces', route: '/admin/contenu', ecran: 'D12', litLApi: false },
   { libelle: 'Guides', route: '/admin/guides', ecran: 'D09', litLApi: false },
   { libelle: 'Alertes arnaques', route: '/admin/alertes', ecran: 'D11', litLApi: false },
   { libelle: 'Référentiels', route: '/admin/referentiels', ecran: 'D08', litLApi: true },
   { libelle: 'Services', route: '/admin/services', ecran: 'D10', litLApi: true },
-  { libelle: 'Revenus', route: '/admin/revenus', ecran: 'D14', litLApi: false },
+  { libelle: 'Paiements et offres', route: '/admin/revenus', ecran: 'D14', litLApi: false },
   { libelle: 'Partenaires', route: '/admin/partenaires', ecran: 'D13', litLApi: false },
   { libelle: 'Réglages', route: '/admin/reglages', ecran: 'D15', litLApi: false },
 ] as const;
@@ -144,6 +150,9 @@ const charge = (nom: string): string => readFileSync(resolve(FIXTURES, `${nom}.j
 async function servirLesDonneesEquipe(page: Page): Promise<void> {
   const json = (body: string) => ({ status: 200, contentType: 'application/json', body });
   await page.route('**/v1/admin/dashboard*', (r) => r.fulfill(json(charge('admin_dashboard'))));
+  // `GET /admin/dashboard/overview` : la vue d'ensemble du tableau de bord ET les pastilles du rail (le motif ci-dessus
+  // ne la couvre pas : `*` ne franchit pas le `/`).
+  await page.route('**/v1/admin/dashboard/overview*', (r) => r.fulfill(json(charge('admin_dashboard_overview'))));
   await page.route('**/v1/admin/impact*', (r) => r.fulfill(json(charge('admin_impact'))));
   await page.route('**/v1/admin/moderation/stats*', (r) =>
     r.fulfill(json(charge('admin_moderation_stats'))),
@@ -325,7 +334,7 @@ test('la promotion en lien ne change NI la couleur NI le soulignement du rail', 
   await visiter(page, '/admin/moderation');
 
   const active = rail(page).getByRole('link', { name: 'Modération', exact: true });
-  const repos = rail(page).getByRole('link', { name: 'Revenus', exact: true });
+  const repos = rail(page).getByRole('link', { name: 'Paiements et offres', exact: true });
 
   const lu = async (l: typeof active): Promise<Record<string, string>> =>
     l.evaluate((n) => {

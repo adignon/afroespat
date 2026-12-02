@@ -76,8 +76,16 @@ export interface RateLimitConfig {
   readonly writesPerMinute: number;
 }
 
+/**
+ * Relevé de 120 à 300 requêtes/min (le plafond d'ÉCRITURES reste à 30).
+ *
+ * Une page d'un écran actif lance plusieurs lectures au montage (fil, compteurs, quotas, référentiels) et le polling
+ * de repli s'y ajoute : 120/min suffisait à produire des `429` sur un usage normal, perçus comme des pannes de
+ * chargement. Les lectures ne modifient rien ; ce qui protège un secret ou coûte un envoi (OTP, connexion équipe,
+ * création de contenu) garde ses seaux de route, inchangés. Écart assumé avec §5.5 (120) — voir `docs/decisions.md`.
+ */
 export const DEFAULT_RATE_LIMITS = {
-  requestsPerMinute: 120,
+  requestsPerMinute: 300,
   writesPerMinute: 30,
 } as const;
 

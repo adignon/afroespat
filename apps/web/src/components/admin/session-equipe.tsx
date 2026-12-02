@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
+import { VoileSession } from '@/components/voile-chargement';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { STAFF_SCOPES, adminStaffSessionResponseSchema, loggedOutSchema, type StaffRoleValue } from '@app/shared';
 import Link from 'next/link';
@@ -126,9 +127,5 @@ export function AccesReserve({ libelle, qui }: { readonly libelle: string; reado
 }
 
 function AttenteSession() {
-  return (
-    <div role="status" aria-label="Vérification de la session" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F8F7' }}>
-      <span style={{ width: 28, height: 28, boxSizing: 'border-box', border: '3px solid #16785E', borderRightColor: 'transparent', borderRadius: '50%', animation: 'rond-bouton 0.7s linear infinite' }} />
-    </div>
-  );
+  return <VoileSession libelle="Vérification de la session…" />;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { BarreProgression, VoileLocal } from '@/components/voile-chargement';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { displayMessageFor } from '@/lib/api/index';
 import { adresseReconnexion, proposeReconnexion } from './reconnexion';
@@ -364,13 +365,16 @@ export function PanneauEchec({
   );
 }
 
-/** L'attente, quand le cadre est à l'écran : une bande, et rien qui se déplace. */
-export function BandeAttente({ texte }: { readonly texte: string }) {
-  return (
-    <div style={BANDE} role="status" aria-live="polite">
-      <span>{texte}</span>
-    </div>
-  );
+/**
+ * L'attente, quand le cadre est à l'écran : le squelette de la page (cartes de chargement), posé PAR-DESSUS le cadre vide
+ * et en `position: fixed` — rien ne se déplace. Il remplace la bande de texte qui s'affichait en bas de la fenêtre
+ * pendant que la page restait vide (le porteur : « ça affiche la page sans données »). Le nom est conservé : trois
+ * écrans l'importent.
+ */
+export function BandeAttente({ texte, reprise = false }: { readonly texte: string; readonly reprise?: boolean }) {
+  // `reprise` : la page a DÉJÀ été montrée avec ses données et en redemande (onglet, filtre) — un trait de progression,
+  // pas un squelette qui la couvrirait entière.
+  return reprise ? <BarreProgression libelle={texte} /> : <VoileLocal libelle={texte} />;
 }
 
 /**
@@ -540,6 +544,9 @@ function Chargement<T>({
   readonly onReessayer: () => void;
 }) {
   const etat = useDonnees(charger, cle);
+  // Dès que cet écran a montré ses données une fois, toute attente suivante est une REPRISE (voir `BandeAttente`).
+  const aDejaMontre = useRef(false);
+  if (etat.phase === 'prêt') aDejaMontre.current = true;
 
   /**
    * ╔══════════════════════════════════════════════════════════════════════════╗
@@ -563,7 +570,7 @@ function Chargement<T>({
   return (
     <>
       {children(donnees)}
-      {etat.phase === 'attente' && bandeAttente ? <BandeAttente texte={attente} /> : null}
+      {etat.phase === 'attente' && bandeAttente ? <BandeAttente texte={attente} reprise={aDejaMontre.current} /> : null}
       {etat.phase === 'échec' ? (
         <BandeEchec erreur={etat.erreur} onReessayer={onReessayer} />
       ) : null}

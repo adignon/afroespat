@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { adminDashboardOverviewSchema } from '../validation/admin-pilotage';
 import {
   IMPACT_METRICS,
   adminAuditResponseSchema,
@@ -561,5 +562,11 @@ describe('GET /v1/admin/audit — le journal (D15, 15 §2.3, §8.4)', () => {
       expect(Object.keys(ligne)).not.toContain('actorName');
       expect(Object.keys(ligne)).not.toContain('actorDisplayName');
     }
+  });
+});
+
+describe("vue d'ensemble du tableau de bord", () => {
+  it('la fixture des specs e2e respecte le contrat de GET /admin/dashboard/overview', () => {
+    expect(() => adminDashboardOverviewSchema.parse(lire('admin_dashboard_overview.json'))).not.toThrow();
   });
 });

@@ -556,6 +556,8 @@ export const AUDIT_ACTIONS = {
   staffLocked: 'staff.locked',
   staffLoggedOut: 'staff.logged_out',
   staffTotpEnrolled: 'staff.totp_enrolled',
+  /** Le second facteur d'un compte équipe a été effacé : il se ré-enrôle à la prochaine connexion. */
+  staffTotpReset: 'staff.totp_reset',
   staffCreated: 'staff.created',
   staffUpdated: 'staff.updated',
   settingChanged: 'setting.changed',

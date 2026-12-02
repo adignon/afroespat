@@ -79,6 +79,13 @@ export class AdminController {
     return this.admin.updateStaff(staff, id, body);
   }
 
+  @Post('staff/:id/totp/reset')
+  @RequiresStaffRole(...STAFF_SCOPES.staffAdmin)
+  @ApiOperation({ summary: 'Réinitialise le second facteur d’un compte équipe (ré-enrôlement à la prochaine connexion)' })
+  async resetStaffTotp(@Staff() staff: StaffUser, @Param('id', zodPipe(uuidSchema)) id: string) {
+    return this.admin.resetStaffTotp(staff, id);
+  }
+
   /**
    * Le `D` du CRUD annoncé par §7 — qui répond toujours 409, à dessein.
    *

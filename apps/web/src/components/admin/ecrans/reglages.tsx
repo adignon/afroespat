@@ -448,6 +448,8 @@ function Equipe() {
   const [creer, setCreer] = useState(false);
   /** Désactiver un compte coupe l'accès de la personne : confirmation avant l'appel. */
   const [aDesactiver, setADesactiver] = useState<{ id: string; nom: string } | null>(null);
+  /** Réinitialiser la double authentification efface le secret : la personne scannera un nouveau QR code. */
+  const [aReinitialiser, setAReinitialiser] = useState<{ id: string; nom: string } | null>(null);
   const geste = useGeste();
   const patcher = async (id: string, corps: Record<string, unknown>, succes = 'Compte mis à jour.') => {
     const ok = await geste.lancer(() => staffApi.patch(`/staff/${id}`, okResponseSchema, { body: corps }), succes);
@@ -457,7 +459,7 @@ function Equipe() {
   if (!peut) return <Bandeau>La gestion des comptes équipe est {reservePour('staffAdmin').toLowerCase()}.</Bandeau>;
   return (
     <>
-      <Message message={aDesactiver === null ? geste.message : null} />
+      <Message message={aDesactiver === null && aReinitialiser === null ? geste.message : null} />
       <Carte style={{ padding: 0, overflow: 'hidden' }}>
         <Lecture etat={liste.etat} recharger={liste.recharger}>
           {(d) => (
@@ -481,7 +483,22 @@ function Equipe() {
                             {ROLES.map((r) => <option key={r.valeur} value={r.valeur}>{r.libelle}</option>)}
                           </select>
                         </td>
-                        <td data-etiquette="Double auth." style={{ padding: '10px 14px' }}>{m.totpEnrolled ? <Pastille ton="vert">Enrôlée</Pastille> : <Pastille ton="terre">À enrôler</Pastille>}</td>
+                        <td data-etiquette="Double auth." style={{ padding: '10px 14px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            {m.totpEnrolled ? <Pastille ton="vert">Enrôlée</Pastille> : <Pastille ton="terre">À enrôler</Pastille>}
+                            {m.totpEnrolled && (
+                              <Bouton
+                                onClick={() => {
+                                  geste.effacer();
+                                  setAReinitialiser({ id: m.id, nom: m.displayName });
+                                }}
+                                disabled={geste.occupe}
+                              >
+                                Réinitialiser
+                              </Bouton>
+                            )}
+                          </div>
+                        </td>
                         <td data-etiquette="Dernière connexion" style={{ padding: '10px 14px' }}>{m.lastLoginAt === null ? 'jamais' : dateCourte(m.lastLoginAt)}</td>
                         <td data-etiquette="Actif" style={{ padding: '10px 14px' }}>
                           <Interrupteur
@@ -521,6 +538,29 @@ function Equipe() {
           if (aDesactiver !== null) void patcher(aDesactiver.id, { isActive: false }, `Compte de ${aDesactiver.nom} désactivé.`).then((ok) => ok && setADesactiver(null));
         }}
         onFermer={() => setADesactiver(null)}
+        occupe={geste.occupe}
+        message={geste.message}
+      />
+      <FenetreMotif
+        ouverte={aReinitialiser !== null}
+        titre={`Réinitialiser la double authentification de ${aReinitialiser?.nom ?? ''}`}
+        consigne="Le code actuel est effacé et les sessions de cette personne sont coupées. À sa prochaine connexion, elle devra scanner un nouveau QR code avant d’entrer. L’action est tracée dans le journal d’audit."
+        min={0}
+        motifRequis={false}
+        libelleConfirmer="Réinitialiser"
+        onConfirmer={() => {
+          if (aReinitialiser === null) return;
+          const { id, nom } = aReinitialiser;
+          void geste
+            .lancer(() => staffApi.post(`/staff/${id}/totp/reset`, okResponseSchema, { body: {} }), `Double authentification de ${nom} réinitialisée.`)
+            .then((ok) => {
+              if (ok) {
+                setAReinitialiser(null);
+                liste.recharger();
+              }
+            });
+        }}
+        onFermer={() => setAReinitialiser(null)}
         occupe={geste.occupe}
         message={geste.message}
       />

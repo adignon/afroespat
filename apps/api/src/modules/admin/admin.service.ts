@@ -267,6 +267,35 @@ export class AdminService {
   }
 
   /**
+   * Réinitialise le second facteur d'un compte équipe (téléphone perdu, application désinstallée).
+   *
+   * Le secret redevient « de longueur nulle » — l'état d'un compte neuf (voir `createStaff`) : à sa prochaine
+   * connexion, le compte passe par l'enrôlement forcé et scanne un nouveau QR code. Ses sessions sont coupées dans la
+   * MÊME transaction : sinon une session ouverte avec l'ancien facteur survivrait à sa réinitialisation. Un compte
+   * désactivé se réinitialise aussi (le geste ne le réactive pas). Réservé à `staffAdmin` ; le geste est tracé.
+   */
+  async resetStaffTotp(staff: StaffUser, targetId: string) {
+    const target = await this.prisma.staffUser.findUnique({
+      where: { id: targetId },
+      select: { id: true, email: true },
+    });
+    if (target === null) throw ApiError.notFound();
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.staffUser.update({ where: { id: targetId }, data: { totpSecretEncrypted: new Uint8Array(0) } });
+      await this.staffAuth.revokeAllSessions(tx, targetId);
+      await this.record(tx, staff, {
+        action: AUDIT_ACTIONS.staffTotpReset,
+        targetType: 'staff_user',
+        targetId,
+        metadata: { email: target.email, self: targetId === staff.staffId },
+      });
+    });
+
+    return { id: targetId, email: target.email, totpEnrolled: false };
+  }
+
+  /**
    * La suppression d'un compte équipe — refusée, et c'est une DÉCISION PRODUIT à
    * prendre, pas un manque.
    *

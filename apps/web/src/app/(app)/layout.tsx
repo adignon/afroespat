@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { BandeauHorsConnexion } from '@/components/bandeau-hors-connexion';
 import { GardeSession } from '@/components/garde-session';
+import { NavigationDouce } from '@/components/navigation-douce';
+import { VoileChargement } from '@/components/voile-chargement';
 
 /**
  * Jamais indexé : tout ce groupe est l'espace du membre connecté (règle dure). Dit ici
@@ -53,6 +55,9 @@ export default function LayoutApplication({
   return (
     <GardeSession>
       <BandeauHorsConnexion />
+      {/* Avant `children` : son effet doit partir avant les premières lectures des pages (voir `voile-chargement.tsx`). */}
+      <VoileChargement />
+      <NavigationDouce />
       {children}
       {fenetre}
     </GardeSession>

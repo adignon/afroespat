@@ -1,6 +1,6 @@
 # Progress — DiasporyPlus
 
-Dernière mise à jour : 2026-11-06 (commit « Audit complet », `870ba2e`).
+Dernière mise à jour : 2026-11-26 (chargement des données, réinitialisation du 2FA, garde-fous).
 
 Ce fichier suit l'**avancement réel** et le **plan de correction** issus de l'audit complet du 06/11/2026
 (backend, frontend membre, administration, landing, infra). Il remplace `docs/PLAN.md` comme point d'entrée
@@ -19,8 +19,8 @@ pour savoir « où on en est ».
 |---|---|
 | Typecheck (tous les paquets) | 0 erreur |
 | Lint (tous les paquets) | 0 erreur |
-| Tests unitaires | shared 446 · web 698 · api 266 · db 32 · ui 16 · worker 2 : verts |
-| Garde-fous | `check-duplicate-spread-keys` et `generate-screens` verts ; `@app/shared` et `@app/config` encore rouges (voir ci-dessous) |
+| Tests unitaires | shared 446 · web 732 · api 268 · db 32 · ui 16 · worker 2 : verts |
+| Garde-fous | `pnpm guardrails` : 6 tâches sur 6 vertes (couleurs, contraste, mouvement, terre cuite, clés dupliquées, enums) |
 | Tests d'intégration et e2e | **Non lancés** (base de données requise) : à exécuter avant déploiement |
 
 ## Plan et étapes d'évolution
@@ -99,3 +99,27 @@ pour savoir « où on en est ».
 - Plusieurs chantiers ont été **interrompus** en cours de route (arrêt des agents) : les parties livrées sont
   vérifiées par typecheck, lint et tests unitaires, mais **pas par des tests d'intégration ou en navigateur**.
 - Les écarts de nommage et décisions détaillées sont à consigner dans `docs/decisions.md` (non modifié pendant l'audit).
+
+## Fait le 2026-11-26 (suite de l’audit)
+
+- **Erreurs 429 au chargement** : plafond global relevé de 120 à 300 requêtes/min (écritures inchangées à 30/min, seaux de route inchangés) ; le client rejoue UNE fois une lecture refusée (attente `Retry-After` bornée à 5 s, jamais pour une écriture) et partage les lectures identiques en vol (`apps/web/src/lib/api/transport.ts`, 7 tests). Décision consignée dans `docs/decisions.md`.
+- **2FA équipe** : route `POST /v1/admin/staff/:id/totp/reset` (SUPER_ADMIN, session coupée, audit `staff.totp_reset`) et bouton « Réinitialiser » dans Réglages > Équipe.
+- **Tests web sous Node ≥ 22** : stockage web natif désactivé dans `vitest.config.ts` (7 tests tombaient sur `localStorage` indéfini).
+- **Garde-fou mouvement** : vert (n’était plus rouge). `.claude/scheduled_tasks.lock` n’est plus suivi. La garde de route par rôle de l’administration existe déjà (`session-equipe.tsx`).
+- **Encore à faire** : tout le reste de l’étape 1 (tests d’intégration/e2e avec base, build Docker, migrations sur copie, pages légales à rédiger), les étapes 2 à 5 ci-dessus, et les en-têtes `X-RateLimit-*` / fenêtre glissante du garde.
+
+## Fait le 2026-11-27 — états de chargement, intégration et e2e
+
+- **États de chargement** : `VoileChargement` (squelette de page en cartes, ordinateur et mobile) couvre chaque page de l’espace membre jusqu’à la fin de ses lectures (`lib/activite-reseau.ts`, branché sur le transport ; lectures de fond exclues via `arrierePlan`). `CartesChargement` remplace toute phrase « Chargement… » de `EtatVide` ; `BandeAttente` d’`EcranDonnees` affiche le squelette de page. Le voile est cosmétique (ni `inert`, ni capture du pointeur) et se lève au plus tard après 10 s. L’administration attend sa session derrière le même squelette.
+- **Bug corrigé** : en API compilée, un corps invalide renvoyait 500 au lieu de 400 (`instanceof ZodError` faux entre deux constructions de zod) ; `zod.pipe.ts` reconnaît l’erreur à sa forme.
+- **Tests d’intégration API** : 1 295 / 1 295 verts (base dédiée, `RATE_LIMIT_ENABLED=false` forcé dans `vitest.int.config.ts`). Migrations rejouées sans dérive.
+- **e2e (ordinateur)** : 1 092 réussies, 115 échecs avant corrections des specs admin périmées ; il en reste une dizaine côté administration et ~30 ailleurs (débordements à 320–430 px de `entraide-agenda` : présents aussi sans le voile). Les specs mobile n’ont pas été lancées.
+- **Environnement** : l’API compilée ne charge pas `@app/db` sous Node 26 (la production utilise Node 22) ; les e2e doivent utiliser l’API en mode source (`node -r @swc-node/register src/main.ts`).
+- **Reste** : specs e2e admin/ailleurs encore rouges, e2e mobile, balayage des clics, build Docker de production, migrations sur copie de la base de production, pages légales (contenu à fournir), puis commit et push.
+
+## Fait le 2026-12-01 — parité mobile et navigation
+
+- **Chargement** : voile en cartes (page), cartes de chargement (composants), trait de progression quand une page redemande ses données. **Navigation douce** : tout lien interne ordinaire est une transition du routeur (plus de rechargement de page sur les onglets).
+- **Corrections d’écran** : « Mes stories » n’ouvre plus une fenêtre « Chargement de la story » ; barre latérale de l’agenda à la hauteur de la fenêtre (mois et titre fixes, semaines qui défilent) ; onglets de la fiche ville avec leur coque (régions A12) ; profil visité sans « Écrire », « Recommander » ni « ··· » sur soi ; phrase « Parrains et contacts » corrigée.
+- **Parité mobile** (adaptations `tools/adaptations/*-mobile-*.mjs`, composants `components/*-mobile.tsx`) : notifications (14 catégories × 3 canaux), profil (nom, pseudo, phase, arrivée, pays, statut, visibilité, photo), création d’événement (description, ville, fin, réseau, couverture), création de réseau (description, recherche d’invités), tri de « Vous pouvez aider », filtre « Pays » du parrainage. Vérifié à 390 px par test.
+- **Reste de l’inventaire de parité** : pages avec identifiant, fenêtres, administration ; interrupteur « Apparaître dans les nouveaux arrivants » inerte (ordinateur et mobile) ; description des choix de visibilité d’un réseau absente du mobile.
