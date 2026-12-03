@@ -159,8 +159,7 @@ export class UsersService {
          * le champ de saisie de K01 n'accepte que la date nue ; rendre l'ISO
          * complet obligerait chaque écran à le recouper, et l'un d'eux oublierait.
          */
-        arrivalDate:
-          user.arrivalDate === null ? null : user.arrivalDate.toISOString().slice(0, 10),
+        arrivalDate: user.arrivalDate === null ? null : user.arrivalDate.toISOString().slice(0, 10),
         // Le front en a besoin pour griser le sélecteur AVANT l'appel : laisser
         // le membre choisir puis refuser serait une mauvaise manière de le dire.
         originCountryLocked: user.originCountryLockedAt !== null,
@@ -251,14 +250,25 @@ export class UsersService {
 
     if (patch.cityId !== undefined) {
       // Une ville fusionnée mène à sa ville d'accueil (jamais d'embranchement mort), et une ville
-      // désactivée n'accepte plus de nouveaux membres.
-      const select = { id: true, isActive: true, mergedIntoCityId: true } as const;
+      // DÉSACTIVÉE (ouverte puis fermée par l'administration) n'accepte plus de nouveaux membres.
+      //
+      // Une ville JAMAIS ouverte (`activatedAt` nul : Rennes, Lomé…) reste sélectionnable : 02 §2.2 la rend
+      // choisissable à l'inscription, le membre rejoint alors une ville sans réseau ouvert. La refuser
+      // bloquait à l'étape 2 tout membre qui n'habitait pas une ville déjà ouverte, avec le seul message
+      // « informations incomplètes ou mal remplies » (relevé chez des testeurs : Togo puis Rennes).
+      const select = {
+        id: true,
+        isActive: true,
+        activatedAt: true,
+        mergedIntoCityId: true,
+      } as const;
       let city = await this.prisma.city.findUnique({ where: { id: patch.cityId }, select });
       for (let hops = 0; city !== null && city.mergedIntoCityId !== null && hops < 5; hops += 1) {
         city = await this.prisma.city.findUnique({ where: { id: city.mergedIntoCityId }, select });
       }
       if (city === null) throw ApiError.notFound();
-      if (!city.isActive || city.mergedIntoCityId !== null) {
+      const desactivee = !city.isActive && city.activatedAt !== null;
+      if (desactivee || city.mergedIntoCityId !== null) {
         throw ApiError.validation([{ path: 'cityId', code: 'CITY_INACTIVE' }]);
       }
       data['cityId'] = city.id;
@@ -352,13 +362,17 @@ export class UsersService {
             data: { memberCount: { decrement: 1 } },
           });
         }
-        await tx.city.update({ where: { id: villeApres }, data: { memberCount: { increment: 1 } } });
+        await tx.city.update({
+          where: { id: villeApres },
+          data: { memberCount: { increment: 1 } },
+        });
       }
 
       // Un changement de VILLE ou de PAYS D'ORIGINE réaffecte les réseaux automatiques (07 §6) :
       // `syncAutoMemberships` est abonné à `user.onboarded_location` (event-subscriptions).
       const villeChange = typeof villeApres === 'string' && villeApres !== villeAvant;
-      const paysChange = typeof data['originCountryId'] === 'string' && data['originCountryId'] !== paysAvant;
+      const paysChange =
+        typeof data['originCountryId'] === 'string' && data['originCountryId'] !== paysAvant;
       if (villeChange || paysChange) {
         await this.outbox.emit(tx, {
           type: 'user.onboarded_location',
@@ -648,7 +662,11 @@ export class UsersService {
   async publishedContent(
     handle: string,
     viewerId: string | null,
-    query: { readonly type?: MemberContentType | undefined; readonly limit: number; readonly cursor?: string | undefined },
+    query: {
+      readonly type?: MemberContentType | undefined;
+      readonly limit: number;
+      readonly cursor?: string | undefined;
+    },
   ) {
     const userId = await this.profilVisible(handle, viewerId);
     const take = query.limit;
@@ -665,14 +683,21 @@ export class UsersService {
      */
     const pagine = query.type !== undefined;
     const scope = `member-content:${userId}:${query.type ?? ''}`;
-    const resume = query.cursor === undefined ? null : decodeCreatedAtDesc(query.cursor, this.cursorSecret, scope);
+    const resume =
+      query.cursor === undefined
+        ? null
+        : decodeCreatedAtDesc(query.cursor, this.cursorSecret, scope);
     const apres = createdAtDescAfter(resume);
     /** Une ligne de trop en mode paginé : c'est elle qui dit qu'une page suit. */
     const lim = pagine ? take + 1 : take;
 
     /** Ce qu'un membre a publié, par espèce — lu une fois, pour les lignes ET pour les comptes. */
     const ou = {
-      guide: { authorUserId: userId, deletedAt: null, status: 'PUBLISHED' } satisfies Prisma.GuideWhereInput,
+      guide: {
+        authorUserId: userId,
+        deletedAt: null,
+        status: 'PUBLISHED',
+      } satisfies Prisma.GuideWhereInput,
       /**
        * `FLAGGED` SEUL : `ModerationStatus` ne connaît que `PENDING`, `CLEARED` et
        * `FLAGGED` — le retrait, lui, s'écrit dans `status` (`ContentStatus.REMOVED`)
@@ -684,15 +709,27 @@ export class UsersService {
         status: 'PUBLISHED',
         moderationStatus: { not: 'FLAGGED' },
       } satisfies Prisma.PostWhereInput,
-      story: { authorUserId: userId, deletedAt: null, createdAt: { gte: vivanteDepuis } } satisfies Prisma.StoryWhereInput,
+      story: {
+        authorUserId: userId,
+        deletedAt: null,
+        createdAt: { gte: vivanteDepuis },
+      } satisfies Prisma.StoryWhereInput,
       help: {
         authorUserId: userId,
         deletedAt: null,
         status: { in: ['OPEN', 'RESOLVED'] },
         moderationStatus: { not: 'FLAGGED' },
       } satisfies Prisma.HelpRequestWhereInput,
-      logement: { authorUserId: userId, deletedAt: null, status: 'ACTIVE' } satisfies Prisma.HousingListingWhereInput,
-      emploi: { authorUserId: userId, deletedAt: null, status: 'ACTIVE' } satisfies Prisma.JobListingWhereInput,
+      logement: {
+        authorUserId: userId,
+        deletedAt: null,
+        status: 'ACTIVE',
+      } satisfies Prisma.HousingListingWhereInput,
+      emploi: {
+        authorUserId: userId,
+        deletedAt: null,
+        status: 'ACTIVE',
+      } satisfies Prisma.JobListingWhereInput,
       /** Réservé à un réseau = pas sur un profil public (§2.3). */
       event: {
         organizerUserId: userId,
@@ -722,7 +759,14 @@ export class UsersService {
           where: { AND: [ou.guide, ...apres] },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: lim,
-          select: { id: true, title: true, slug: true, category: true, createdAt: true, helpfulCount: true },
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            category: true,
+            createdAt: true,
+            helpfulCount: true,
+          },
         });
         return lignes.map((g) =>
           ligne(g.createdAt, {
@@ -858,7 +902,9 @@ export class UsersService {
           ),
         ];
         return cartes
-          .sort((a, b) => b.tri.getTime() - a.tri.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+          .sort(
+            (a, b) => b.tri.getTime() - a.tri.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+          )
           .slice(0, lim);
       },
       EVENT: async () => {
@@ -943,7 +989,10 @@ export class UsersService {
       items = page.map((l) => l.item);
       const dernier = page.at(-1);
       if (lot.length > take && dernier !== undefined) {
-        nextCursor = encodeCursor({ id: dernier.id, sort: dernier.tri.toISOString(), scope }, this.cursorSecret);
+        nextCursor = encodeCursor(
+          { id: dernier.id, sort: dernier.tri.toISOString(), scope },
+          this.cursorSecret,
+        );
       }
     } else {
       items = lots.flat().map((l) => l.item);
@@ -1061,7 +1110,8 @@ export class UsersService {
       where: { userAId_userBId: { userAId, userBId } },
       select: { removedAt: true },
     });
-    if (contact !== null && contact.removedAt === null) return { status: 'CONNECTED', requestId: null };
+    if (contact !== null && contact.removedAt === null)
+      return { status: 'CONNECTED', requestId: null };
 
     const demande = await this.prisma.connectionRequest.findFirst({
       where: {

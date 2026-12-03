@@ -51,6 +51,7 @@ import { ADAPTATIONS_PROFIL_MOBILE, AJOUTS_PROFIL_MOBILE } from './adaptations/p
 import { ADAPTATIONS_EVENEMENT_MOBILE, AJOUTS_EVENEMENT_MOBILE } from './adaptations/evenement-mobile-champs.mjs';
 import { ADAPTATIONS_RESEAU_MOBILE } from './adaptations/reseau-mobile-champs.mjs';
 import { ADAPTATIONS_AIDER_MOBILE } from './adaptations/aider-mobile-tri.mjs';
+import { ADAPTATIONS_O02_MOBILE } from './adaptations/o02-mobile-parite.mjs';
 import { ADAPTATIONS_DONNEES_VIVES, AJOUTS_DONNEES_VIVES } from './adaptations/donnees-vives.mjs';
 import { ADAPTATIONS_COMPTE_SUPPRESSION, AJOUTS_COMPTE_SUPPRESSION } from './adaptations/compte-suppression-vivante.mjs';
 import {
@@ -3527,7 +3528,21 @@ const RAIL_SURVOL = {
     const fin = jsx.indexOf('</nav>', i);
     if (fin === -1) return { jsx, applied: false };
 
-    const dedans = jsx.slice(i + ouverture.length, fin);
+    /**
+     * LA PASTILLE BLANCHE DU BAS DU RAIL DEVIENT « SE DÉCONNECTER ».
+     *
+     * Le porteur : « remplace le bouton de thème light par un bouton de déconnexion ». La maquette
+     * dessine, en dernier enfant du rail, un `<span>` blanc de 48 px portant un engrenage, sans
+     * aucun geste. Il est remplacé par le vrai bouton. Les rails dont le dernier enfant est le lien
+     * « Réglages » (`<a>`) n'ont pas cette pastille et ne sont pas touchés.
+     */
+    const PASTILLE =
+      /<span style=\{\{ height: "48px"([^}]*)\}\}><svg[\s\S]*?<\/svg><\/span>\s*$/;
+    const dedans = jsx.slice(i + ouverture.length, fin).replace(PASTILLE, (_m, style) => {
+      const couleur = /color: "(#[0-9A-Fa-f]+)"/.exec(style)?.[1] ?? '#CFE3DA';
+      const fond = /background: "(#fff|transparent)"/.exec(style)?.[1] ?? 'transparent';
+      return `<BoutonDeconnexionRail couleur="${couleur}" fond="${fond}" />`;
+    });
     return {
       jsx:
         jsx.slice(0, i) +
@@ -18360,6 +18375,8 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_RESEAU_MOBILE,
     // H04 mobile : le tri « Échéance / Récentes » (tools/adaptations/aider-mobile-tri.mjs).
     ...ADAPTATIONS_AIDER_MOBILE,
+    // O02 mobile : retour, phrase, drapeau, flèche et « Passer cette étape » (tools/adaptations/o02-mobile-parite.mjs).
+    ...ADAPTATIONS_O02_MOBILE,
     // W7 : interrupteur à vraie piste, panneau de choix ancré (tools/adaptations/interrupteur-vivant.mjs).
     ...ADAPTATIONS_INTERRUPTEUR_VIVANT,
   ]) {
@@ -19612,6 +19629,7 @@ const AJOUTS = {
   CarrouselPhotos: '@/components/carrousel-photos',
   MenuPublication: '@/components/menu-publication',
   RailSurvol: '@/components/rail/survol',
+  BoutonDeconnexionRail: '@/components/rail/bouton-deconnexion',
   ApercuStory: '@/components/apercu-story',
   RubanStories: '@/components/ruban-stories',
   /**

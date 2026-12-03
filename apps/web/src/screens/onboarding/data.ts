@@ -276,10 +276,7 @@ const HELP_TYPES = [
 const CHOIX_MAX = 10;
 
 /** Les lignes du catalogue qui portent ces identifiants, dans l'ordre retenu. */
-function resoudre(
-  catalogue: readonly ChoixItem[],
-  ids: readonly string[],
-): readonly ChoixItem[] {
+function resoudre(catalogue: readonly ChoixItem[], ids: readonly string[]): readonly ChoixItem[] {
   return ids
     .map((id) => catalogue.find((c) => c.id === id))
     .filter((c): c is ChoixItem => c !== undefined);
@@ -966,8 +963,7 @@ export function onboardingVals(
 
     phoneValue: state.phone,
     countryIso2: state.countryIso2,
-    dialCode:
-      actions.countryOptions.find((c) => c.iso2 === state.countryIso2)?.dialCode ?? '+229',
+    dialCode: actions.countryOptions.find((c) => c.iso2 === state.countryIso2)?.dialCode ?? '+229',
     flagDisplay: state.countryIso2 === DRAWN_COUNTRY ? 'block' : 'none',
     onCountryChange: (event: { target: { value: string } }) => {
       patch({
@@ -992,7 +988,9 @@ export function onboardingVals(
     phoneExemple: exempleNational(state.countryIso2),
     phoneValide: numeroValide(state.phone, state.countryIso2),
     phoneBordure:
-      !state.phoneTouched || state.phone.trim() === '' || numeroValide(state.phone, state.countryIso2)
+      !state.phoneTouched ||
+      state.phone.trim() === '' ||
+      numeroValide(state.phone, state.countryIso2)
         ? '1.5px solid #16785E'
         : '1.5px solid #B4581F',
     phoneMasque: masqueNumero(state.phone, state.countryIso2),
@@ -1002,8 +1000,7 @@ export function onboardingVals(
     },
 
     originIso2: state.originIso2,
-    originName:
-      actions.countryOptions.find((c) => c.iso2 === state.originIso2)?.nameFr ?? 'Bénin',
+    originName: actions.countryOptions.find((c) => c.iso2 === state.originIso2)?.nameFr ?? 'Bénin',
     countryFlag: drapeauDe(state.countryIso2),
     countryOuvert: state.countryOuvert,
     onCountryOuvrir: () => patch({ countryOuvert: true }),
@@ -1021,7 +1018,15 @@ export function onboardingVals(
     // La page de P01 passe le sien ; les autres écrans n'en ont pas.
     paysIndicatifSelecteur: null,
     originFlag: drapeauDe(state.originIso2),
-    originOptions: actions.countryOptions.filter((c) => c.iso2 !== 'FR'),
+    /**
+     * Le pays d'ORIGINE ne peut être un pays de DESTINATION : le serveur refuse (`COUNTRY_NOT_SUPPORTED`,
+     * `assertUsableAsOrigin`). Le panneau proposait pourtant la Belgique, la Suisse, le Canada, l'Allemagne, le
+     * Royaume-Uni, les États-Unis, l'Espagne, l'Italie et le Portugal : choisis, ils échouaient à « Continuer ».
+     * Seuls les pays d'origine (et « BOTH ») sont proposés ; la France reste exclue comme avant.
+     */
+    originOptions: actions.countryOptions.filter(
+      (c) => c.iso2 !== 'FR' && c.kind !== 'DESTINATION',
+    ),
     originOuvert: state.originOuvert,
     onOriginOuvrir: () => patch({ originOuvert: true }),
     onOriginFermer: () => patch({ originOuvert: false }),
@@ -1205,15 +1210,19 @@ export function onboardingVals(
      * comme les autres : ni grisée ni étiquetée « bientôt » — seule une ville au réseau
      * ouvert porte la pastille « N membres ».
      */
-    villeNom:
-      actions.cityCatalogue.find((c) => c.id === state.cityId)?.name ?? 'Votre ville',
+    villeNom: actions.cityCatalogue.find((c) => c.id === state.cityId)?.name ?? 'Votre ville',
     villeOuvert: state.villeOuvert,
     onVilleOuvrir: () => patch({ villeOuvert: true }),
     onVilleFermer: () => patch({ villeOuvert: false }),
     // La page de O02 passe le sien ; les autres écrans n'en ont pas.
     villeSelecteur: null,
     cities: matchCities(
-      villesProposees(actions.cityCatalogue, actions.countryOptions, actions.phaseServeur, state.originIso2),
+      villesProposees(
+        actions.cityCatalogue,
+        actions.countryOptions,
+        actions.phaseServeur,
+        state.originIso2,
+      ),
       state.citySearch,
     ).map((city) => {
       const chosen = state.cityId === city.id;
@@ -1378,9 +1387,7 @@ export function onboardingVals(
       return chip(h.label, on, () => {
         if (plein) return;
         patch({
-          helpChoices: on
-            ? state.helpChoices.filter((x) => x !== i)
-            : [...state.helpChoices, i],
+          helpChoices: on ? state.helpChoices.filter((x) => x !== i) : [...state.helpChoices, i],
         });
       });
     }),
