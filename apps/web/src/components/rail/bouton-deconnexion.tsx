@@ -16,9 +16,12 @@ import { useState } from 'react';
 export function BoutonDeconnexionRail({
   couleur = '#0F5C48',
   fond = '#fff',
+  rond = false,
 }: {
   readonly couleur?: string;
   readonly fond?: string;
+  /** Pastille ronde de 40 px de l'en-tête mobile (page « Compte »), au lieu de la pastille de 48 px du rail. */
+  readonly rond?: boolean;
 }) {
   const [encours, setEncours] = useState(false);
 
@@ -42,8 +45,8 @@ export function BoutonDeconnexionRail({
       aria-label="Se déconnecter"
       title="Se déconnecter"
       style={{
-        height: '48px',
-        borderRadius: '16px',
+        height: rond ? '40px' : '48px',
+        borderRadius: rond ? '999px' : '16px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -54,7 +57,8 @@ export function BoutonDeconnexionRail({
         font: 'inherit',
         cursor: encours ? 'default' : 'pointer',
         opacity: encours ? 0.6 : 1,
-        width: '100%',
+        width: rond ? '40px' : '100%',
+        flexShrink: 0,
       }}
     >
       <svg

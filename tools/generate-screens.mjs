@@ -53,6 +53,7 @@ import { ADAPTATIONS_RESEAU_MOBILE } from './adaptations/reseau-mobile-champs.mj
 import { ADAPTATIONS_AIDER_MOBILE } from './adaptations/aider-mobile-tri.mjs';
 import { ADAPTATIONS_O02_MOBILE } from './adaptations/o02-mobile-parite.mjs';
 import { ADAPTATIONS_LOGEMENT_EN_PAUSE } from './adaptations/logement-en-pause.mjs';
+import { ADAPTATIONS_COMPTE_MOBILE_DECONNEXION } from './adaptations/compte-mobile-deconnexion.mjs';
 import { ADAPTATIONS_DONNEES_VIVES, AJOUTS_DONNEES_VIVES } from './adaptations/donnees-vives.mjs';
 import { ADAPTATIONS_COMPTE_SUPPRESSION, AJOUTS_COMPTE_SUPPRESSION } from './adaptations/compte-suppression-vivante.mjs';
 import {
@@ -18393,6 +18394,8 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_O02_MOBILE,
     // Logement en pause : retire « Annonces logement » et « Mes alertes » du panneau Services (tools/adaptations/logement-en-pause.mjs).
     ...ADAPTATIONS_LOGEMENT_EN_PAUSE,
+    // Compte mobile : l'icône de réglage de l'en-tête devient « Se déconnecter » (tools/adaptations/compte-mobile-deconnexion.mjs).
+    ...ADAPTATIONS_COMPTE_MOBILE_DECONNEXION,
     // W7 : interrupteur à vraie piste, panneau de choix ancré (tools/adaptations/interrupteur-vivant.mjs).
     ...ADAPTATIONS_INTERRUPTEUR_VIVANT,
   ]) {
