@@ -141,6 +141,9 @@ export interface EditionProfil {
   readonly onAide: () => void;
   readonly visible: boolean;
   readonly onVisible: () => void;
+  /** « Apparaître dans les nouveaux arrivants » (`showAsNewcomer`). */
+  readonly nouveau: boolean;
+  readonly onNouveau: () => void;
   readonly onPhoto: () => void;
   readonly onEnregistrer: () => void;
   readonly bloque: boolean;
@@ -227,7 +230,13 @@ export interface EntreeOptionProfil {
  * qu'une page précédente a déjà montrée.
  */
 export interface SuiteContenuK02 {
-  readonly champ: 'contenus' | 'contenuPublications' | 'contenuGuides' | 'contenuEvenements' | 'contenuAnnonces' | 'contenuParcours';
+  readonly champ:
+    | 'contenus'
+    | 'contenuPublications'
+    | 'contenuGuides'
+    | 'contenuEvenements'
+    | 'contenuAnnonces'
+    | 'contenuParcours';
   /** Le `nextCursor` de la première page ; `null` quand tout tient sur une page. */
   readonly curseur: string | null;
   readonly charger: (

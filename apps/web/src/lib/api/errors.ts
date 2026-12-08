@@ -97,6 +97,15 @@ export class ApiError extends ApiFailure {
      * faut savoir traiter.
      */
     if (this.isRateLimited) return this.rateLimitMessage;
+    // Un champ refusé : la phrase du CODE de champ (« cette ville n'accepte plus de nouveaux membres ») plutôt que
+    // le message générique « informations incomplètes ou mal renseignées », qui ne dit pas quoi corriger.
+    if (this.code === 'VALIDATION_FAILED') {
+      const premier = this.fieldErrors[0];
+      if (premier !== undefined) {
+        const phrase = messageForFieldError(premier.path, premier.code);
+        if (phrase !== null) return phrase;
+      }
+    }
     if (this.message.length > 0) return this.message;
     return messageForErrorCode(this.code) ?? 'Une erreur est survenue. Réessayez dans un instant.';
   }
@@ -277,4 +286,49 @@ export function displayMessageFor(error: unknown): string {
   // Le captcha (Turnstile) échoue côté navigateur, avant tout appel : son message est déjà écrit pour le membre.
   if (error instanceof Error && error.name === 'CaptchaError') return error.message;
   return 'Une erreur est survenue. Réessayez dans un instant.';
+}
+
+/**
+ * Les phrases des CODES DE CHAMP d'un `400 VALIDATION_FAILED`, du plus précis au plus général.
+ *
+ * Mesuré chez des testeurs (Togo puis Rennes) : le serveur refusait la ville avec `cityId: CITY_INACTIVE`, et
+ * l'écran disait « informations incomplètes ou mal renseignées » — sans dire laquelle. Une clé `chemin:code` prime
+ * sur la clé `code` seule (« La date d'arrivée » n'est pas « la valeur » de n'importe quel `TOO_BIG`).
+ *
+ * Les codes sont ceux que `apps/api` émet (`ApiError.validation`) ; un code absent d'ici laisse le message du serveur.
+ */
+const MESSAGES_CHAMPS: Readonly<Record<string, string>> = {
+  'cityId:CITY_INACTIVE':
+    'Cette ville n’accepte plus de nouveaux membres pour le moment. Choisissez-en une autre.',
+  'cityId:NOT_FOUND': 'Cette ville n’existe plus. Choisissez-en une autre.',
+  'arrivalDate:TOO_BIG': 'La date d’arrivée ne peut pas être dans le futur.',
+  'originCountryId:REQUIRED_FOR_COUNTRY_SCOPE': 'Choisissez votre pays d’origine.',
+  CITY_INACTIVE:
+    'Cette ville n’accepte plus de nouveaux membres pour le moment. Choisissez-en une autre.',
+  MEDIA_NOT_READY: 'Votre image est encore en cours de traitement. Réessayez dans un instant.',
+  UNKNOWN_HELP_TYPE: 'Ce type d’aide n’est pas disponible. Choisissez-en un autre.',
+  UNKNOWN_TEMPLATE: 'Ce modèle de parcours n’est plus disponible. Choisissez-en un autre.',
+  TOO_SHORT_FOR_TARGET: 'Votre texte est trop court. Détaillez un peu plus.',
+  LENGTH_FOR_TARGET: 'Le titre n’a pas la bonne longueur.',
+  REQUIRED_FOR_TARGET: 'Un champ obligatoire est vide.',
+  REQUIRED: 'Un champ obligatoire est vide.',
+  SELF_CONVERSATION: 'Vous ne pouvez pas vous écrire à vous-même.',
+  SELF_CONNECTION: 'Vous ne pouvez pas vous ajouter vous-même en contact.',
+  SELF_MENTORSHIP: 'Vous ne pouvez pas être votre propre parrain.',
+  SELF_INVITE: 'Vous ne pouvez pas vous inviter vous-même.',
+  SELF_TRANSFER: 'Vous ne pouvez pas vous transférer cela à vous-même.',
+  SELF_BLOCK: 'Vous ne pouvez pas vous bloquer vous-même.',
+  SELF: 'Vous ne pouvez pas faire cela avec votre propre compte.',
+  EXPIRED: 'Ce lien a expiré. Recommencez.',
+  INVALID_SIGNATURE: 'Ce lien n’est plus valide. Recommencez.',
+  DUPLICATE: 'Un élément est en double.',
+  DUPLICATE_ID: 'Un élément est en double.',
+  ALREADY_EXISTS: 'Cela existe déjà.',
+  NOT_FOUND: 'Un élément choisi n’existe plus. Rechargez la page.',
+  INVALID_OPTION: 'Une des options choisies n’est plus disponible.',
+};
+
+/** La phrase d'un champ refusé, ou `null` : le message du serveur reste alors la source. */
+export function messageForFieldError(path: string, code: string): string | null {
+  return MESSAGES_CHAMPS[`${path}:${code}`] ?? MESSAGES_CHAMPS[code] ?? null;
 }

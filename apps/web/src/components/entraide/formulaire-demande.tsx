@@ -11,7 +11,16 @@ import {
   type CreateHelp,
 } from '@app/shared';
 import { fetchMe, memberApi } from '@/lib/api/index';
-import { Alerte, BOUTON_PLEIN, CHAMP, Compteur, LIBELLE, Pastille, Segments, eteint } from './atomes';
+import {
+  Alerte,
+  BOUTON_PLEIN,
+  CHAMP,
+  Compteur,
+  LIBELLE,
+  Pastille,
+  Segments,
+  eteint,
+} from './atomes';
 import { useGeste } from './geste';
 import { libelleType, useTypesEntraide } from '@/lib/types-entraide';
 
@@ -77,7 +86,8 @@ export function FormulaireDemande({
      * (`titleMin`) comme pour n'importe quelle saisie.
      */
     const titre = recherche.get('titre')?.trim() ?? '';
-    if (titre !== '') setTitle((deja) => (deja === '' ? titre.slice(0, HELP_LIMITS.titleMax) : deja));
+    if (titre !== '')
+      setTitle((deja) => (deja === '' ? titre.slice(0, HELP_LIMITS.titleMax) : deja));
   }, []);
 
   useEffect(() => {
@@ -85,7 +95,9 @@ export function FormulaireDemande({
     void (async () => {
       const [moi, liste] = await Promise.allSettled([
         fetchMe(),
-        memberApi.get('/places/cities?limit=100', placesCitiesResponseSchema),
+        // `activeOnly=false` : la ville du membre (Rennes…) n'a pas toujours un réseau ouvert ; sans elle, le menu
+        // ne la proposait pas et ne pouvait pas la préselectionner. Le serveur accepte toute ville (help.service).
+        memberApi.get('/places/cities?limit=100&activeOnly=false', placesCitiesResponseSchema),
       ]);
       if (!vivant) return;
       if (liste.status === 'fulfilled') {
@@ -136,7 +148,8 @@ export function FormulaireDemande({
       },
       { succes: kind === 'REQUEST' ? 'Votre demande est publiée.' : 'Votre offre est publiée.' },
     );
-    if (ok && detail !== null) router.push(`/entraide/${(detail as { request: { id: string } }).request.id}`);
+    if (ok && detail !== null)
+      router.push(`/entraide/${(detail as { request: { id: string } }).request.id}`);
     else if (!ok) setRefus('Publication refusée : voir le message affiché.');
   };
 
@@ -153,7 +166,11 @@ export function FormulaireDemande({
       />
       <div>
         {mobile ? null : <div style={LIBELLE}>Type</div>}
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Type">
+        <div
+          style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}
+          role="group"
+          aria-label="Type"
+        >
           {typesDemandables.map((t) => (
             <Pastille
               key={t}
@@ -200,7 +217,9 @@ export function FormulaireDemande({
         />
         <Compteur n={body.trim().length} min={HELP_LIMITS.bodyMin} max={HELP_LIMITS.bodyMax} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
+      <div
+        style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr' : '1fr 1fr', gap: '12px' }}
+      >
         <div>
           <label style={LIBELLE} htmlFor={`${uid}-ville`}>
             Ville

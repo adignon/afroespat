@@ -245,18 +245,22 @@ export function myNetsFrom(items: readonly MyCommunity[]): readonly MyNetView[] 
  */
 export function discoverFrom(c: DiscoverCommunity): DiscoverView {
   const demande = c.visibility === 'ON_REQUEST';
+  // Ma demande est partie et attend l'équipe du réseau : le bouton le DIT (« Demande envoyée », éteint) au lieu de
+  // rester sur « Demander » — le défaut relevé : au clic, rien ne changeait alors que la demande était enregistrée.
+  const attente = !c.joined && c.myStatus === 'PENDING';
   return {
     name: c.name,
     cat: KIND_LABEL[c.kind],
     /** `description` est NULLABLE — les réseaux de ville et de pays n'en ont pas. */
     desc: c.description ?? '',
     members: membersLabel(c.memberCount),
-    cta: c.joined ? 'Ouvrir' : demande ? 'Demander' : 'Rejoindre',
+    cta: c.joined ? 'Ouvrir' : attente ? 'Demande envoyée' : demande ? 'Demander' : 'Rejoindre',
     cover: fondImage(c.coverUrl, tint(c.slug)),
-    btnBg: c.joined || demande ? '#F2F5F4' : '#16785E',
-    btnFg: c.joined || demande ? '#0F5C48' : '#fff',
+    btnBg: c.joined || demande || attente ? '#F2F5F4' : '#16785E',
+    btnFg: attente ? '#8A958F' : c.joined || demande ? '#0F5C48' : '#fff',
     slug: c.slug,
     joined: c.joined,
+    pending: attente,
     href: hrefReseau(c.slug),
   };
 }
@@ -576,7 +580,13 @@ export function memberRowFrom(m: CommunityMember) {
 
 export function announcementFrom(a: Announcement) {
   const nom = a.author.displayName === '' ? `@${a.author.handle}` : a.author.displayName;
-  return { i: initials(nom), name: nom, bg: tint(a.author.handle), text: a.body, time: ago(a.createdAt) };
+  return {
+    i: initials(nom),
+    name: nom,
+    bg: tint(a.author.handle),
+    text: a.body,
+    time: ago(a.createdAt),
+  };
 }
 
 /**
@@ -1146,13 +1156,13 @@ export function albumVignettesFrom(albums: readonly Album[]): readonly AlbumVign
       id: a.id,
       titre: a.title,
       compte:
-        a.photoCount === 0
-          ? 'Aucune photo'
-          : `${a.photoCount} photo${a.photoCount > 1 ? 's' : ''}`,
+        a.photoCount === 0 ? 'Aucune photo' : `${a.photoCount} photo${a.photoCount > 1 ? 's' : ''}`,
       // La couverture CHOISIE par l'équipe d'abord (`coverPhotoId`), sinon la plus récente.
       couverture: ((url) => (url === null ? null : urlMedia(url)))(
-        (a.coverPhotoId === null ? undefined : a.photos.find((p) => p.id === a.coverPhotoId && p.url !== null))
-          ?.url ??
+        (a.coverPhotoId === null
+          ? undefined
+          : a.photos.find((p) => p.id === a.coverPhotoId && p.url !== null)
+        )?.url ??
           a.photos.find((p) => p.url !== null)?.url ??
           null,
       ),

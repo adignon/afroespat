@@ -529,3 +529,21 @@
 .admin-ligne-action:hover {
   background: #f6f8f7;
 }
+
+/*
+ * Téléphone : le fil d'Ariane ne garde que la page courante.
+ *
+ * Relevé à 390 px : « Administration / Communauté / Modération » se disputait la ligne avec le champ de
+ * recherche, qui gagnait — « Administratic » coupé, placeholder « Rechercher un membre ( » coupé. Les deux premiers
+ * segments se retrouvent par le rail ; seule la page courante reste, et la recherche reprend la place.
+ */
+@media (max-width: 640px) {
+  .admin-fil-ariane > a,
+  .admin-fil-ariane > span:not([aria-current='page']) {
+    display: none;
+  }
+  .admin-fil-ariane {
+    flex: 0 0 auto;
+    font-size: 15px !important;
+  }
+}

@@ -78,11 +78,15 @@ function kindsAfter(kind: CommunityKind): CommunityKind[] {
 }
 
 /** Relit le `sort` d'un curseur « Mes réseaux » : `GENRE|nom` — le genre ne contient jamais `|`. */
-function parseMineSort(cursor: { readonly sort?: string | number | undefined }): { kind: CommunityKind; name: string } {
+function parseMineSort(cursor: { readonly sort?: string | number | undefined }): {
+  kind: CommunityKind;
+  name: string;
+} {
   const brut = typeof cursor.sort === 'string' ? cursor.sort : '';
   const coupe = brut.indexOf('|');
   const kind = KIND_ORDRE.find((k) => k === brut.slice(0, coupe));
-  if (coupe < 0 || kind === undefined) throw ApiError.validation([{ path: 'mineCursor', code: 'MALFORMED' }]);
+  if (coupe < 0 || kind === undefined)
+    throw ApiError.validation([{ path: 'mineCursor', code: 'MALFORMED' }]);
   return { kind, name: brut.slice(coupe + 1) };
 }
 
@@ -188,12 +192,7 @@ export class CommunitiesService {
   ) {}
 
   private fail(code: CommunityErrorCode, details?: Record<string, unknown>): never {
-    throw new ApiError(
-      code,
-      COMMUNITY_ERROR_MESSAGES[code],
-      COMMUNITY_ERROR_CODES[code],
-      details,
-    );
+    throw new ApiError(code, COMMUNITY_ERROR_MESSAGES[code], COMMUNITY_ERROR_CODES[code], details);
   }
 
   // ══ Lecture et garde d'accès ═══════════════════════════════════════════════
@@ -584,7 +583,9 @@ export class CommunitiesService {
     const mineTaille = query.mineLimit ?? query.limit;
     const mineScope = `communities-mine:${userId}`;
     const mineApres =
-      query.mineCursor === undefined ? null : decodeCursor(query.mineCursor, this.cursorSecret, mineScope);
+      query.mineCursor === undefined
+        ? null
+        : decodeCursor(query.mineCursor, this.cursorSecret, mineScope);
     const mineReprise = mineApres === null ? null : parseMineSort(mineApres);
     const mineRows = await this.prisma.communityMember.findMany({
       where: {
@@ -606,7 +607,11 @@ export class CommunitiesService {
               ],
             }),
       },
-      orderBy: [{ community: { kind: 'asc' } }, { community: { name: 'asc' } }, { community: { id: 'asc' } }],
+      orderBy: [
+        { community: { kind: 'asc' } },
+        { community: { name: 'asc' } },
+        { community: { id: 'asc' } },
+      ],
       ...(minePagine ? { take: mineTaille + 1 } : {}),
       select: {
         role: true,
@@ -641,10 +646,9 @@ export class CommunitiesService {
       select: { community: { select: COMMUNITY_SELECT } },
     });
 
-    const mineIds = new Set(mine.map((m) => m.community.id));
-
     const scope = `communities:${query.kind ?? ''}:${query.category ?? ''}:${query.cityId ?? ''}:${query.q ?? ''}`;
-    const after = query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
+    const after =
+      query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
 
     const where: Prisma.CommunityWhereInput = {
       // « invisible dans la découverte » (§2.2) et « retiré de la découverte »
@@ -680,6 +684,25 @@ export class CommunitiesService {
     const page = buildPage(rows, query.limit, scope, this.cursorSecret);
     const gate = await this.creationGate(userId);
 
+    /**
+     * MON ÉTAT SUR CHAQUE CARTE DE LA PAGE, lu directement.
+     *
+     * Défaut mesuré : `joined` se déduisait de `mine`, qui est PAGINÉ (`mineLimit`, et `1` pour les pages suivantes
+     * de la découverte) et qui ne contient que les adhésions `ACTIVE`. Résultat : un réseau rejoint hors de la
+     * première page de « mes réseaux » restait « Rejoindre » ; et une DEMANDE en attente (`PENDING`) n'apparaissait
+     * nulle part dans la découverte, donc « Demander » ne changeait pas au clic alors que la demande était bien
+     * enregistrée. Une requête sur les seuls réseaux affichés dit l'état exact, quelle que soit la pagination.
+     */
+    const idsAffiches = page.items.map((c) => c.id);
+    const adhesions =
+      idsAffiches.length === 0
+        ? []
+        : await this.prisma.communityMember.findMany({
+            where: { userId, communityId: { in: idsAffiches } },
+            select: { communityId: true, status: true },
+          });
+    const statutDe = new Map(adhesions.map((a) => [a.communityId, a.status] as const));
+
     return {
       mine: mine.map((m) => ({
         ...this.publicShape(m.community),
@@ -691,7 +714,11 @@ export class CommunitiesService {
       invitations: invitations.map((i) => this.publicShape(i.community)),
       pendingRequests: pending.map((p) => this.publicShape(p.community)),
       discover: {
-        items: page.items.map((c) => ({ ...this.publicShape(c), joined: mineIds.has(c.id) })),
+        items: page.items.map((c) => ({
+          ...this.publicShape(c),
+          joined: statutDe.get(c.id) === 'ACTIVE',
+          myStatus: statutDe.get(c.id) ?? null,
+        })),
         nextCursor: page.nextCursor,
       },
       creationGate: gate,
@@ -868,7 +895,11 @@ export class CommunitiesService {
         isMember && (membership.role === 'OWNER' || membership.role === 'MODERATOR')
           ? await this.stats(community.id)
           : null,
-      counters: { members: community.memberCount, topics: topicCount, announcements: announcementCount },
+      counters: {
+        members: community.memberCount,
+        topics: topicCount,
+        announcements: announcementCount,
+      },
       pinned,
     };
   }
@@ -1385,7 +1416,8 @@ export class CommunitiesService {
 
     const separated = await this.visibility.separatedFrom(userId);
     const scope = `members:${access.community.id}:${query.q ?? ''}:${query.role ?? ''}:${query.pending === true ? 'p' : 'a'}`;
-    const after = query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
+    const after =
+      query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
 
     const rows = await this.prisma.communityMember.findMany({
       where: {
@@ -1588,12 +1620,7 @@ export class CommunitiesService {
    * l'occasion mettrait dans `community_members` des lignes que personne n'a
    * demandées — qui compteraient dans la liste des membres.
    */
-  private async setMuted(
-    access: Access,
-    actorId: string,
-    targetUserId: string,
-    muted: boolean,
-  ) {
+  private async setMuted(access: Access, actorId: string, targetUserId: string, muted: boolean) {
     if (targetUserId !== actorId) this.fail('MUTE_SELF_ONLY');
 
     const membership = access.membership;
@@ -1770,12 +1797,7 @@ export class CommunitiesService {
    * `community_members.muted` que §3 annonce « ajoutée » n'existe pas dans le
    * schéma, qui est figé. Voir le rapport.
    */
-  async updateMember(
-    idOrSlug: string,
-    actorId: string,
-    targetUserId: string,
-    patch: UpdateMember,
-  ) {
+  async updateMember(idOrSlug: string, actorId: string, targetUserId: string, patch: UpdateMember) {
     const access = await this.load(idOrSlug, actorId);
 
     if (patch.muted !== undefined) {
@@ -1898,13 +1920,18 @@ export class CommunitiesService {
    * module 04, qui n'existe pas encore — on lit `posts.community_id`, on n'en
    * écrit pas.
    */
-  async feed(idOrSlug: string, userId: string, query: { cursor?: string | undefined; limit: number }) {
+  async feed(
+    idOrSlug: string,
+    userId: string,
+    query: { cursor?: string | undefined; limit: number },
+  ) {
     const access = await this.load(idOrSlug, userId);
     this.assertMember(access);
 
     const separated = await this.visibility.separatedFrom(userId);
     const scope = `feed:${access.community.id}`;
-    const after = query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
+    const after =
+      query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
 
     const rows = await this.prisma.post.findMany({
       where: {
@@ -1939,7 +1966,8 @@ export class CommunitiesService {
 
     const separated = await this.visibility.separatedFrom(userId);
     const scope = `topics:${access.community.id}:${query.status ?? ''}:${query.q ?? ''}`;
-    const after = query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
+    const after =
+      query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
 
     const rows = await this.prisma.topic.findMany({
       where: {
@@ -2109,13 +2137,15 @@ export class CommunitiesService {
      */
     const { deletedAt, ...visible } = topic;
     const unhideUntil =
-      deletedAt === null
-        ? null
-        : new Date(deletedAt.getTime() + TOPIC_UNHIDE_WINDOW_DAYS * DAY_MS);
+      deletedAt === null ? null : new Date(deletedAt.getTime() + TOPIC_UNHIDE_WINDOW_DAYS * DAY_MS);
 
     return {
       ...visible,
-      community: { id: access.community.id, slug: access.community.slug, name: access.community.name },
+      community: {
+        id: access.community.id,
+        slug: access.community.slug,
+        name: access.community.name,
+      },
       canResolve: topic.authorUserId === userId || isModerator,
       canPin: isModerator,
       canEdit:
@@ -2412,7 +2442,8 @@ export class CommunitiesService {
     this.assertMember(access);
 
     const scope = `announcements:${access.community.id}`;
-    const after = query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
+    const after =
+      query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
 
     const rows = await this.prisma.communityAnnouncement.findMany({
       where: {
@@ -2690,13 +2721,18 @@ export class CommunitiesService {
 
   // ══ Sondages (§2.3, §4) ═══════════════════════════════════════════════════
 
-  async polls(idOrSlug: string, userId: string, query: { cursor?: string | undefined; limit: number }) {
+  async polls(
+    idOrSlug: string,
+    userId: string,
+    query: { cursor?: string | undefined; limit: number },
+  ) {
     const access = await this.load(idOrSlug, userId);
     this.assertMember(access);
 
     const separated = await this.visibility.separatedFrom(userId);
     const scope = `polls:${access.community.id}`;
-    const after = query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
+    const after =
+      query.cursor === undefined ? null : decodeCursor(query.cursor, this.cursorSecret, scope);
 
     const rows = await this.prisma.poll.findMany({
       where: {
@@ -2814,11 +2850,7 @@ export class CommunitiesService {
         label: o.label,
         position: o.position,
         voteCount: revealed ? o.voteCount : null,
-        voters: nomme
-          ? (o.votes ?? [])
-              .map((v) => v.user)
-              .filter((u) => !separes.has(u.id))
-          : [],
+        voters: nomme ? (o.votes ?? []).map((v) => v.user).filter((u) => !separes.has(u.id)) : [],
       })),
     };
   }
@@ -3042,7 +3074,8 @@ export class CommunitiesService {
      * alors `null`, et seul l'AUTEUR peut clore. C'est la lecture juste de « auteur
      * ou modérateur » hors d'un réseau — il n'y a pas de modérateur à désigner.
      */
-    const isModerator = membership !== null && (membership.role === 'OWNER' || membership.role === 'MODERATOR');
+    const isModerator =
+      membership !== null && (membership.role === 'OWNER' || membership.role === 'MODERATOR');
     if (poll.authorUserId !== userId && !isModerator) {
       throw ApiError.transverse('FORBIDDEN', { reason: 'AUTHOR_OR_MODERATOR_REQUIRED' });
     }
@@ -3099,7 +3132,9 @@ export class CommunitiesService {
         // Une couverture que le lecteur ne voit pas (photo d'un membre séparé de
         // lui) ne lui est pas désignée : l'album retombe sur la plus récente.
         coverPhotoId:
-          a.coverPhotoId !== null && a.photos.some((p) => p.id === a.coverPhotoId) ? a.coverPhotoId : null,
+          a.coverPhotoId !== null && a.photos.some((p) => p.id === a.coverPhotoId)
+            ? a.coverPhotoId
+            : null,
         photos: a.photos.map((p) => ({
           id: p.id,
           caption: p.caption,
@@ -3290,7 +3325,10 @@ export class CommunitiesService {
       await tx.albumPhoto.update({ where: { id: photo.id }, data: { deletedAt: new Date() } });
       // Un retrait est un `deletedAt`, pas une suppression : la clé étrangère ne
       // remet donc pas la couverture à nul d'elle-même. On le fait ici.
-      await tx.album.updateMany({ where: { id: albumId, coverPhotoId: photo.id }, data: { coverPhotoId: null } });
+      await tx.album.updateMany({
+        where: { id: albumId, coverPhotoId: photo.id },
+        data: { coverPhotoId: null },
+      });
       if (isModerator && photo.uploadedByUserId !== userId) {
         await this.audit.record(tx, {
           actor: { type: 'MEMBER', id: userId },
@@ -3523,7 +3561,7 @@ export class CommunitiesService {
         subjectId: r.subjectId,
         reason: r.reason,
         count: r.count,
-        author: r.authorUserId === null ? null : parHandle.get(r.authorUserId) ?? null,
+        author: r.authorUserId === null ? null : (parHandle.get(r.authorUserId) ?? null),
         extrait: r.extrait,
         hidden: r.hidden,
         escalated: r.escalated,
@@ -3605,7 +3643,11 @@ export class CommunitiesService {
   async decideReport(
     idOrSlug: string,
     userId: string,
-    input: { subjectType: 'POST' | 'COMMENT' | 'TOPIC'; subjectId: string; decision: 'HIDE' | 'KEEP' },
+    input: {
+      subjectType: 'POST' | 'COMMENT' | 'TOPIC';
+      subjectId: string;
+      decision: 'HIDE' | 'KEEP';
+    },
   ) {
     const access = await this.load(idOrSlug, userId);
     this.assertModerator(access);

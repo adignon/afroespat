@@ -104,6 +104,11 @@ RUN --mount=type=cache,id=next-cache,target=/app/apps/web/.next/cache \
 
 FROM web-build AS web
 ENV NODE_ENV=production
+# `next start` écrit son cache de pages dans `.next/cache`. Ce dossier n'est PAS dans l'image (il vient d'un montage
+# de cache de construction, voir plus haut) et l'utilisateur `node` ne peut pas le créer dans un `.next` qui
+# appartient à root : le journal de production répétait « EACCES: permission denied, mkdir '/app/apps/web/.next/cache' »
+# et le site ne mettait aucune page en cache.
+RUN mkdir -p /app/apps/web/.next/cache && chown -R node:node /app/apps/web/.next/cache
 USER node
 WORKDIR /app/apps/web
 EXPOSE 3000

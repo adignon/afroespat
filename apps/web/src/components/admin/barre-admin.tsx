@@ -38,7 +38,10 @@ const ROLES: Record<string, string> = {
 };
 
 function initiales(nom: string): string {
-  const mots = nom.trim().split(/\s+/).filter((m) => m.length > 0);
+  const mots = nom
+    .trim()
+    .split(/\s+/)
+    .filter((m) => m.length > 0);
   if (mots.length === 0) return '·';
   return mots
     .slice(0, 2)
@@ -66,16 +69,24 @@ export function BarreAdmin() {
         setMenu(false);
         declencheur.current?.focus();
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        const items = Array.from(zoneMenu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+        const items = Array.from(
+          zoneMenu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+        );
         if (items.length === 0) return;
         e.preventDefault();
         const i = items.indexOf(document.activeElement as HTMLElement);
-        const suivant = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+        const suivant =
+          e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
         items[suivant]?.focus();
       }
     };
     const dehors = (e: MouseEvent) => {
-      if (zoneMenu.current !== null && e.target instanceof Node && !zoneMenu.current.contains(e.target)) setMenu(false);
+      if (
+        zoneMenu.current !== null &&
+        e.target instanceof Node &&
+        !zoneMenu.current.contains(e.target)
+      )
+        setMenu(false);
     };
     document.addEventListener('keydown', clavier);
     document.addEventListener('mousedown', dehors);
@@ -90,7 +101,11 @@ export function BarreAdmin() {
     const touche = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
       const cible = e.target;
-      if (cible instanceof HTMLElement && (cible.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(cible.tagName))) return;
+      if (
+        cible instanceof HTMLElement &&
+        (cible.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(cible.tagName))
+      )
+        return;
       e.preventDefault();
       champ.current?.focus();
     };
@@ -101,17 +116,51 @@ export function BarreAdmin() {
   return (
     <div
       data-admin-bar=""
-      style={{ height: '64px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, position: 'sticky', top: 0, zIndex: 'var(--z-barre, 20)', background: C.fond }}
+      style={{
+        height: '64px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        flexShrink: 0,
+        position: 'sticky',
+        top: 0,
+        zIndex: 'var(--z-barre, 20)',
+        background: C.fond,
+      }}
     >
       {ici === null ? null : (
-        <nav aria-label="Fil d’Ariane" style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, fontSize: '13px', color: C.gris, whiteSpace: 'nowrap' }}>
-          <Link href="/admin" style={{ color: C.gris, textDecoration: 'none' }}>Administration</Link>
+        <nav
+          aria-label="Fil d’Ariane"
+          className="admin-fil-ariane"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            minWidth: 0,
+            fontSize: '13px',
+            color: C.gris,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <Link href="/admin" style={{ color: C.gris, textDecoration: 'none' }}>
+            Administration
+          </Link>
           {ici.entree.href === '/admin' ? null : (
             <>
               <span aria-hidden="true">/</span>
               <span>{ici.groupe.titre}</span>
               <span aria-hidden="true">/</span>
-              <span aria-current="page" style={{ color: C.encre, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ici.entree.libelle}</span>
+              <span
+                aria-current="page"
+                style={{
+                  color: C.encre,
+                  fontWeight: 700,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {ici.entree.libelle}
+              </span>
             </>
           )}
         </nav>
@@ -127,9 +176,29 @@ export function BarreAdmin() {
         style={{ flex: '0 1 340px', minWidth: 0 }}
       >
         <label
-          style={{ height: '40px', borderRadius: '999px', background: C.aplat, display: 'flex', alignItems: 'center', gap: '8px', padding: '0 16px', color: C.grisClair, fontSize: '13px' }}
+          style={{
+            height: '40px',
+            borderRadius: '999px',
+            background: C.aplat,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '0 16px',
+            color: C.grisClair,
+            fontSize: '13px',
+          }}
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 2-4-4" />
           </svg>
           <input
@@ -139,7 +208,15 @@ export function BarreAdmin() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Rechercher un membre  ( / )"
-            style={{ border: 'none', outline: 'none', background: 'transparent', font: 'inherit', color: C.encre, width: '100%', minWidth: 0 }}
+            style={{
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              font: 'inherit',
+              color: C.encre,
+              width: '100%',
+              minWidth: 0,
+            }}
           />
         </label>
       </form>
@@ -151,22 +228,61 @@ export function BarreAdmin() {
           aria-haspopup="menu"
           aria-expanded={menu}
           onClick={() => setMenu((m) => !m)}
-          style={{ width: '36px', height: '36px', borderRadius: '999px', background: C.vertFonce, color: '#fff', fontSize: '11px', fontWeight: 700, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+          style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '999px',
+            background: C.vertFonce,
+            color: '#fff',
+            fontSize: '11px',
+            fontWeight: 700,
+            border: 'none',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
         >
           {equipe === null ? '·' : initiales(equipe.nom)}
         </button>
         {menu ? (
           <div
             role="menu"
-            style={{ position: 'absolute', right: 0, top: '44px', width: '240px', background: '#fff', border: `1px solid ${C.trait}`, borderRadius: '18px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', zIndex: 'var(--z-menu, 30)' }}
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: '44px',
+              width: '240px',
+              background: '#fff',
+              border: `1px solid ${C.trait}`,
+              borderRadius: '18px',
+              padding: '14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              zIndex: 'var(--z-menu, 30)',
+            }}
           >
             <div style={{ fontSize: '14px', fontWeight: 700 }}>{equipe?.nom ?? '…'}</div>
-            {equipe === null ? null : <Pastille ton="vert">{ROLES[equipe.role] ?? equipe.role}</Pastille>}
+            {equipe === null ? null : (
+              <Pastille ton="vert">{ROLES[equipe.role] ?? equipe.role}</Pastille>
+            )}
             <button
               type="button"
               role="menuitem"
               onClick={() => void deconnecter()}
-              style={{ height: '40px', borderRadius: '12px', border: 'none', background: C.aplat, color: C.encre, font: 'inherit', fontSize: '13.5px', fontWeight: 700, cursor: 'pointer' }}
+              style={{
+                height: '40px',
+                borderRadius: '12px',
+                border: 'none',
+                background: C.aplat,
+                color: C.encre,
+                font: 'inherit',
+                fontSize: '13.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
             >
               Se déconnecter
             </button>

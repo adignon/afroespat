@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  HelpKind,
-  HelpStatus,
-  Phase,
-  VerificationLevel,
-} from '../enums/generated.js';
+import { HelpKind, HelpStatus, Phase, VerificationLevel } from '../enums/generated.js';
 import {
   cursorQuerySchema,
   DEFAULT_PAGE_LIMIT,
@@ -118,7 +113,8 @@ export function helpTypeLabel(code: string, defs?: readonly HelpTypeDef[]): stri
 }
 
 /** Rappel du composeur (§2.1), et message de l'erreur `USE_SERVICES`. */
-export const HELP_USE_SERVICES_HINT = 'Pour un logement ou un emploi, utilisez Services.';
+// Logement en pause (2026-12-02) : « Pour un logement ou un emploi… » devient « Pour un emploi… ».
+export const HELP_USE_SERVICES_HINT = 'Pour un emploi, utilisez Services.';
 
 // ── Bornes et limites ───────────────────────────────────────────────────────
 
@@ -218,11 +214,7 @@ export type UpdateHelp = z.infer<typeof updateHelpSchema>;
 
 export const createHelpResponseSchema = z
   .object({
-    body: z
-      .string()
-      .trim()
-      .min(HELP_LIMITS.responseBodyMin)
-      .max(HELP_LIMITS.responseBodyMax),
+    body: z.string().trim().min(HELP_LIMITS.responseBodyMin).max(HELP_LIMITS.responseBodyMax),
   })
   .strict();
 

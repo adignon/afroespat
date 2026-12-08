@@ -122,13 +122,19 @@ export class ConsentsService {
       granted: boolean;
       version?: string;
       ip?: string | undefined;
+      /**
+       * La version publiée, déjà lue par l'appelant (`signupVersions`). Dans une transaction ouverte, relire la
+       * base pour chaque document l'allongeait : sous charge, la connexion a dépassé les 5 s de la transaction
+       * (5,5 s mesurées) et répondu 500.
+       */
+      publishedVersion?: string;
     },
   ): Promise<void> {
     const slug = CONSENT_DOCUMENTS[input.type];
     let version = input.version ?? '0';
 
     if (slug !== undefined) {
-      const published = await this.publishedVersion(slug);
+      const published = input.publishedVersion ?? (await this.publishedVersion(slug));
       if (published === null) {
         // Aucun document publié : on refuse d'enregistrer une preuve qui ne
         // référence rien.
@@ -172,14 +178,39 @@ export class ConsentsService {
     }
   }
 
+  /**
+   * Les versions publiées des documents d'inscription, à lire AVANT d'ouvrir la transaction de création et à
+   * passer à `recordSignupConsents` : aucune lecture de plus dans la transaction.
+   */
+  async signupVersions(): Promise<ReadonlyMap<ConsentType, string>> {
+    const versions = new Map<ConsentType, string>();
+    for (const type of SIGNUP_CONSENTS) {
+      const slug = CONSENT_DOCUMENTS[type];
+      if (slug === undefined) continue;
+      const published = await this.publishedVersion(slug);
+      if (published === null)
+        throw ApiError.transverse('CONFLICT', { reason: 'DOCUMENT_NOT_PUBLISHED', slug });
+      versions.set(type, published);
+    }
+    return versions;
+  }
+
   /** Les deux consentements de l'inscription, dans la transaction de création. */
   async recordSignupConsents(
     writer: PrismaService | Prisma.TransactionClient,
     userId: string,
     ip: string | undefined,
+    versions?: ReadonlyMap<ConsentType, string>,
   ): Promise<void> {
     for (const type of SIGNUP_CONSENTS) {
-      await this.record(writer, { userId, type, granted: true, ip });
+      const publishedVersion = versions?.get(type);
+      await this.record(writer, {
+        userId,
+        type,
+        granted: true,
+        ip,
+        ...(publishedVersion === undefined ? {} : { publishedVersion }),
+      });
     }
   }
 }

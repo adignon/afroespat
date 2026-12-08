@@ -101,6 +101,8 @@ export interface DiscoverView {
   readonly btnFg: string;
   readonly slug: string;
   readonly joined: boolean;
+  /** Ma demande attend la réponse de l'équipe du réseau (`myStatus === 'PENDING'`) : le bouton dit « Demande envoyée ». */
+  readonly pending: boolean;
   /** L'adresse de la fiche — `/reseaux/:slug`. Le TITRE de la carte y mène. */
   readonly href: string;
 }

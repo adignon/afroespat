@@ -240,7 +240,10 @@ describe('les convertisseurs posent toutes les prises que le JSX transcodé lit'
     // Une réponse de réponse : indentée, et on ne peut PAS lui répondre —
     // un seul niveau est autorisé (`DEPTH_EXCEEDED`).
     const enfant = repliesFrom([
-      { ...(sujet.replies[0] as (typeof sujet.replies)[number]), parentCommentId: sujet.replies[0]!.id },
+      {
+        ...(sujet.replies[0] as (typeof sujet.replies)[number]),
+        parentCommentId: sujet.replies[0]!.id,
+      },
     ]);
     expect(enfant[0]?.indent).toBe('48px');
     expect(enfant[0]?.canReply).toBe(false);
@@ -267,6 +270,25 @@ describe('les convertisseurs posent toutes les prises que le JSX transcodé lit'
     // idempotent qui ne changerait rien, et l'écran mentirait sur l'état.
     const rejoint = discoversFrom([{ ...base, visibility: 'PUBLIC', joined: true }])[0];
     expect(rejoint?.cta).toBe('Ouvrir');
+  });
+
+  it('une demande EN ATTENTE change le bouton : « Demande envoyée », éteint, et plus rien à relancer', () => {
+    // Défaut relevé : après « Demander », la carte restait sur « Demander » (la demande était pourtant enregistrée).
+    const liste = communitiesResponseSchema.parse(charge('communities_list'));
+    const base = liste.discover.items[0]!;
+    const enAttente = discoversFrom([
+      { ...base, visibility: 'ON_REQUEST', joined: false, myStatus: 'PENDING' },
+    ])[0];
+    expect(enAttente?.cta).toBe('Demande envoyée');
+    expect(enAttente?.pending).toBe(true);
+    expect(enAttente?.btnFg).toBe('#8A958F');
+
+    // Une adhésion ACTIVE reste « Ouvrir », et une carte sans demande n'est pas « en attente ».
+    expect(discoversFrom([{ ...base, joined: true, myStatus: 'ACTIVE' }])[0]?.cta).toBe('Ouvrir');
+    expect(
+      discoversFrom([{ ...base, visibility: 'ON_REQUEST', joined: false, myStatus: null }])[0]
+        ?.pending,
+    ).toBe(false);
   });
 
   it('un réseau de ville sans description ne dessine pas « null »', () => {
@@ -358,7 +380,11 @@ describe('les convertisseurs posent toutes les prises que le JSX transcodé lit'
           title: 'Repas partagé',
           eventId: null,
           createdAt: '2026-10-01T10:00:00.000Z',
-          createdBy: { id: '33333333-3333-4333-8333-333333333333', handle: 'aicha', displayName: 'Aïcha Diop' },
+          createdBy: {
+            id: '33333333-3333-4333-8333-333333333333',
+            handle: 'aicha',
+            displayName: 'Aïcha Diop',
+          },
           photoCount: 2,
           photos: [
             {
@@ -384,7 +410,11 @@ describe('les convertisseurs posent toutes les prises que le JSX transcodé lit'
           title: 'Album de la permanence',
           eventId: '44444444-4444-4444-8444-444444444444',
           createdAt: '2026-09-01T10:00:00.000Z',
-          createdBy: { id: '33333333-3333-4333-8333-333333333333', handle: 'aicha', displayName: 'Aïcha Diop' },
+          createdBy: {
+            id: '33333333-3333-4333-8333-333333333333',
+            handle: 'aicha',
+            displayName: 'Aïcha Diop',
+          },
           photoCount: 1,
           photos: [
             {
@@ -417,7 +447,9 @@ describe('les convertisseurs posent toutes les prises que le JSX transcodé lit'
 
   it('range chaque photo dans le bon onglet, et saute celles qui n’ont pas d’adresse', () => {
     const albums = chargeAlbums().items;
-    const partagees = [{ id: 'cccccccc-1111-4111-8111-111111111111', url: '/media/c/1.jpg', legende: '' }];
+    const partagees = [
+      { id: 'cccccccc-1111-4111-8111-111111111111', url: '/media/c/1.jpg', legende: '' },
+    ];
 
     // « Événements » : seulement l'album dont `eventId` n'est pas nul.
     expect(albumPhotosFrom(albums, partagees, 'evenements').map((p) => p.url)).toEqual([

@@ -94,7 +94,10 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
           await reprise.current;
         }
         // « Mes réseaux » est paginé (lot S3A) : la première page, et `mineNextCursor` pour la suite.
-        const r = await fetchCommunities({ ...(JSON.parse(cle) as CommunityFilters), mineLimit: String(TAILLE_PAGE) }, ac.signal);
+        const r = await fetchCommunities(
+          { ...(JSON.parse(cle) as CommunityFilters), mineLimit: String(TAILLE_PAGE) },
+          ac.signal,
+        );
         if (!vivant) return;
         setReponse(r);
         setEchec(null);
@@ -128,7 +131,11 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
     identifiant: (c) => c.id,
     charger: async (curseur, signal) => {
       const r = await fetchCommunities(
-        { ...(JSON.parse(cle) as CommunityFilters), mineLimit: String(TAILLE_PAGE), mineCursor: curseur },
+        {
+          ...(JSON.parse(cle) as CommunityFilters),
+          mineLimit: String(TAILLE_PAGE),
+          mineCursor: curseur,
+        },
         signal,
       );
       return { items: r.mine, nextCursor: r.mineNextCursor };
@@ -141,7 +148,10 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
     identifiant: (c) => c.id,
     charger: async (curseur, signal) => {
       // `mineLimit: 1` : la route relit « Mes réseaux » à chaque appel, autant n'en lire qu'un.
-      const r = await fetchCommunities({ ...(JSON.parse(cle) as CommunityFilters), cursor: curseur, mineLimit: '1' }, signal);
+      const r = await fetchCommunities(
+        { ...(JSON.parse(cle) as CommunityFilters), cursor: curseur, mineLimit: '1' },
+        signal,
+      );
       return r.discover;
     },
   });
@@ -165,14 +175,44 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
    * compte ensuite est celui que `GET /communities` renverra. On recharge donc,
    * plutôt que de peindre un « Rejoint » qui pourrait être faux.
    */
+  /**
+   * LES RÉSEAUX DONT L'APPEL EST PARTI, pas encore revenus dans la liste rechargée : leur bouton dit « Envoi… » tout de
+   * suite. Défaut relevé : au clic sur « Rejoindre » ou « Demander », RIEN ne changeait avant la fin du rechargement
+   * (et, pour une demande en attente, jamais) — le membre recliquait, sans savoir si c'était parti.
+   * Vidé quand la liste rechargée arrive (`reponse` change), ou tout de suite si l'appel est refusé.
+   */
+  const [enVol, setEnVol] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    setEnVol((s) => (s.size === 0 ? s : new Set()));
+  }, [reponse]);
+
   const rejoindre = useCallback(async (slug: string) => {
+    setEnVol((s) => new Set(s).add(slug));
     try {
       await joinCommunity(slug);
       setTick((t) => t + 1);
     } catch (e) {
+      setEnVol((s) => {
+        const reste = new Set(s);
+        reste.delete(slug);
+        return reste;
+      });
       setEchec(echecDe(e));
     }
   }, []);
+
+  /** La découverte telle qu'on l'AFFICHE : les cartes dont l'appel est en vol passent sur « Envoi… », éteintes. */
+  const discoverAffichee = useMemo(
+    () =>
+      discover.map((d) =>
+        enVol.has(d.slug)
+          ? { ...d, cta: 'Envoi…', btnBg: '#F2F5F4', btnFg: '#8A958F', pending: true }
+          : d,
+      ),
+    [discover, enVol],
+  );
+  const discoverRef = useRef(discoverAffichee);
+  discoverRef.current = discoverAffichee;
 
   /**
    * LE GESTE DU BOUTON D'UNE CARTE DE « DÉCOUVRIR » — trois mots, deux issues.
@@ -192,6 +232,8 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
         router.push(`/reseaux/${encodeURIComponent(slug)}`);
         return;
       }
+      // Demande déjà envoyée, ou appel en vol : un second clic ne ferait que rappeler la même route.
+      if (discoverRef.current.find((d) => d.slug === slug)?.pending === true) return;
       void rejoindre(slug);
     },
     [rejoindre, router],
@@ -204,13 +246,21 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
       panelReseaux,
       netFilters: netFiltersFor(kindFilter),
       myNets,
-      discover,
+      discover: discoverAffichee,
       plusMesReseaux: suiteMine.plus,
       plusDecouverte: suiteDecouverte.plus,
       onRejoindre: ouvrirOuRejoindre,
       seuil: seuilPhrase,
     }),
-    [myNets, discover, kindFilter, ouvrirOuRejoindre, seuilPhrase, suiteMine.plus, suiteDecouverte.plus],
+    [
+      myNets,
+      discoverAffichee,
+      kindFilter,
+      ouvrirOuRejoindre,
+      seuilPhrase,
+      suiteMine.plus,
+      suiteDecouverte.plus,
+    ],
   );
 
   return {
@@ -220,7 +270,7 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
     reponse,
     data,
     myNets,
-    discover,
+    discover: discoverAffichee,
     seuilPhrase,
     rejoindre,
     recharger: useCallback(() => setTick((t) => t + 1), []),

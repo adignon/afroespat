@@ -258,7 +258,13 @@ describe('réseaux (07 §2, §9)', () => {
         name: 'Faux invités',
         category: 'sport',
         visibility: 'PUBLIC',
-        inviteHandles: [handles[0] as string, handles[1] as string, 'nexistepas1', 'nexistepas2', 'nexistepas3'],
+        inviteHandles: [
+          handles[0] as string,
+          handles[1] as string,
+          'nexistepas1',
+          'nexistepas2',
+          'nexistepas3',
+        ],
       }),
     ).rejects.toMatchObject({ code: 'NOT_ENOUGH_INVITES' });
 
@@ -711,9 +717,9 @@ describe('réseaux (07 §2, §9)', () => {
     // IDENTIFIANT PROPRE : c'est la porte de derrière, celle qui ne passe pas par
     // le réseau, et c'est là qu'une fuite se logerait.
     await expect(communities.topic(topicId, outsider)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(
-      communities.topics(secret.id, outsider, { limit: 20 }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(communities.topics(secret.id, outsider, { limit: 20 })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
     await expect(communities.members(secret.id, outsider, { limit: 20 })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -868,7 +874,9 @@ describe('réseaux (07 §2, §9)', () => {
      */
     expect((await communities.topics(ouvert.id, owner, { limit: 20 })).items).toHaveLength(1);
     expect((await communities.topic(topicId, owner)).title).toBe('Le sujet d’un réseau public');
-    expect((await communities.members(ouvert.id, owner, { limit: 20 })).items.length).toBeGreaterThan(0);
+    expect(
+      (await communities.members(ouvert.id, owner, { limit: 20 })).items.length,
+    ).toBeGreaterThan(0);
   });
 
   // ══ Adhésion automatique — la chaîne de l'onboarding (§2.1, §6) ═══════════
@@ -880,7 +888,11 @@ describe('réseaux (07 §2, §9)', () => {
 
     const rows = await prisma.communityMember.findMany({
       where: { userId: member, community: { kind: { in: ['CITY', 'COUNTRY'] } } },
-      select: { status: true, role: true, community: { select: { kind: true, cityId: true, countryId: true } } },
+      select: {
+        status: true,
+        role: true,
+        community: { select: { kind: true, cityId: true, countryId: true } },
+      },
     });
 
     const city = rows.find((r) => r.community.kind === 'CITY');
@@ -1127,21 +1139,54 @@ describe('réseaux (07 §2, §9)', () => {
     const afterJoin = await communities.join(community.id, candidate);
     expect(afterJoin.myStatus).toBe('PENDING');
     // Un PENDING n'est pas un membre : le contenu lui reste fermé.
-    await expect(
-      communities.topics(community.id, candidate, { limit: 20 }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(communities.topics(community.id, candidate, { limit: 20 })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
     // …et il n'est pas compté dans les membres.
     expect(
-      (await prisma.community.findUniqueOrThrow({ where: { id: community.id }, select: { memberCount: true } }))
-        .memberCount,
+      (
+        await prisma.community.findUniqueOrThrow({
+          where: { id: community.id },
+          select: { memberCount: true },
+        })
+      ).memberCount,
     ).toBe(1);
 
-    const pendingList = await communities.members(community.id, owner, { limit: 20, pending: true });
+    const pendingList = await communities.members(community.id, owner, {
+      limit: 20,
+      pending: true,
+    });
     expect(pendingList.items.map((m) => m.userId)).toContain(candidate);
 
     await communities.decideRequest(community.id, owner, candidate, 'accept');
     expect((await communities.detail(community.id, candidate)).myStatus).toBe('ACTIVE');
     expect((await communities.topics(community.id, candidate, { limit: 20 })).items).toEqual([]);
+  });
+
+  it('la découverte dit MON état sur chaque carte : demande en attente, rejoint, et rejoint hors de la page de « mes réseaux »', async () => {
+    // Défaut relevé : « Demander » ne changeait pas au clic (la demande n'apparaissait nulle part dans la découverte),
+    // et `joined` se déduisait d'une page de « mes réseaux » : un réseau rejoint au-delà de cette page restait « Rejoindre ».
+    const owner = await newMember();
+    const surDemande = await createInterest(owner, { visibility: 'ON_REQUEST' });
+    const ouvert = await createInterest(owner);
+    const candidat = await newMember();
+
+    await communities.join(surDemande.id, candidat);
+    await communities.join(ouvert.id, candidat);
+
+    // `mineLimit: 1` : la page de « mes réseaux » ne contient presque rien — l'état des cartes ne doit pas en dépendre.
+    const liste = await communities.list(candidat, { limit: 50, mineLimit: 1 });
+    const carte = (id: string) => liste.discover.items.find((c) => c.id === id);
+    expect(carte(surDemande.id)).toMatchObject({ joined: false, myStatus: 'PENDING' });
+    expect(carte(ouvert.id)).toMatchObject({ joined: true, myStatus: 'ACTIVE' });
+
+    // Un réseau jamais rejoint : ni joint, ni état.
+    const autre = await createInterest(owner);
+    const vue = await communities.list(candidat, { limit: 50 });
+    expect(vue.discover.items.find((c) => c.id === autre.id)).toMatchObject({
+      joined: false,
+      myStatus: null,
+    });
   });
 
   it('refuse le contenu d’un réseau PUBLIC à qui ne l’a pas rejoint (§2.3)', async () => {
@@ -1691,12 +1736,7 @@ describe('réseaux (07 §2, §9)', () => {
      * tiendrait à la création et nulle part ailleurs : deux annonces épinglées
      * seraient atteignables par le chemin le plus évident.
      */
-    const rendue = await communities.setAnnouncementPinned(
-      community.id,
-      premiere.id,
-      owner,
-      true,
-    );
+    const rendue = await communities.setAnnouncementPinned(community.id, premiere.id, owner, true);
     expect(rendue.pinnedAt).not.toBeNull();
     expect(await epinglees()).toEqual([premiere.id]);
 
@@ -2120,7 +2160,9 @@ describe('réseaux (07 §2, §9)', () => {
     expect(changed.totalVotes).toBe(1);
     expect(changed.options.find((o) => o.id === first?.id)?.voteCount).toBe(0);
     expect(changed.options.find((o) => o.id === second?.id)?.voteCount).toBe(1);
-    expect(await prisma.pollVote.count({ where: { userId: voter, pollOption: { pollId: poll.id } } })).toBe(1);
+    expect(
+      await prisma.pollVote.count({ where: { userId: voter, pollOption: { pollId: poll.id } } }),
+    ).toBe(1);
 
     // Choix unique : deux options à la fois sont refusées.
     await expect(
@@ -2128,9 +2170,9 @@ describe('réseaux (07 §2, §9)', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
 
     await communities.closePoll(poll.id, owner);
-    await expect(
-      communities.vote(poll.id, voter, [first?.id as string]),
-    ).rejects.toMatchObject({ code: 'POLL_CLOSED' });
+    await expect(communities.vote(poll.id, voter, [first?.id as string])).rejects.toMatchObject({
+      code: 'POLL_CLOSED',
+    });
   });
 
   it('accepte plusieurs options sur un sondage à choix multiple', async () => {
@@ -2474,12 +2516,12 @@ describe('réseaux (07 §2, §9)', () => {
 
       expect((await lire())?.coverPhotoId).toBeNull();
 
-      await expect(
-        communities.setAlbumCover(album.id, member, premiere.id),
-      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      await expect(
-        communities.setAlbumCover(album.id, owner, ailleurs.id),
-      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(communities.setAlbumCover(album.id, member, premiere.id)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      });
+      await expect(communities.setAlbumCover(album.id, owner, ailleurs.id)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
 
       await communities.setAlbumCover(album.id, owner, premiere.id);
       expect((await lire())?.coverPhotoId).toBe(premiere.id);
@@ -2555,7 +2597,11 @@ describe('réseaux (07 §2, §9)', () => {
   it('n’accepte pour couverture qu’un média EVENT_COVER du propriétaire, et rend son adresse', async () => {
     const owner = await newMember();
     const autre = await newMember();
-    const media = async (proprio: string, kind: 'EVENT_COVER' | 'PROOF', status: 'READY' | 'PENDING' = 'READY') =>
+    const media = async (
+      proprio: string,
+      kind: 'EVENT_COVER' | 'PROOF',
+      status: 'READY' | 'PENDING' = 'READY',
+    ) =>
       (
         await prisma.mediaAsset.create({
           data: {
@@ -2577,14 +2623,20 @@ describe('réseaux (07 §2, §9)', () => {
     const community = await createInterest(owner);
     try {
       // Étrangère ou d'un autre genre : 404, indistinguable d'un média absent.
-      await expect(communities.update(community.id, owner, { coverAssetId: etrangere })).rejects.toMatchObject({
+      await expect(
+        communities.update(community.id, owner, { coverAssetId: etrangere }),
+      ).rejects.toMatchObject({
         status: 404,
       });
-      await expect(communities.update(community.id, owner, { coverAssetId: justificatif })).rejects.toMatchObject({
+      await expect(
+        communities.update(community.id, owner, { coverAssetId: justificatif }),
+      ).rejects.toMatchObject({
         status: 404,
       });
       // Encore en analyse : une erreur de validation, le membre sait qu'il existe.
-      await expect(communities.update(community.id, owner, { coverAssetId: enCours })).rejects.toMatchObject({
+      await expect(
+        communities.update(community.id, owner, { coverAssetId: enCours }),
+      ).rejects.toMatchObject({
         status: 400,
       });
 
@@ -2597,7 +2649,9 @@ describe('réseaux (07 §2, §9)', () => {
       expect(sans.coverUrl).toBeNull();
 
       // Le LOGO suit exactement la même règle.
-      await expect(communities.update(community.id, owner, { logoAssetId: etrangere })).rejects.toMatchObject({
+      await expect(
+        communities.update(community.id, owner, { logoAssetId: etrangere }),
+      ).rejects.toMatchObject({
         status: 404,
       });
       const logo = await communities.update(community.id, owner, { logoAssetId: mienne });
@@ -2608,7 +2662,9 @@ describe('réseaux (07 §2, §9)', () => {
         where: { id: community.id },
         data: { coverAssetId: null, logoAssetId: null },
       });
-      await prisma.mediaAsset.deleteMany({ where: { id: { in: [mienne, etrangere, justificatif, enCours] } } });
+      await prisma.mediaAsset.deleteMany({
+        where: { id: { in: [mienne, etrangere, justificatif, enCours] } },
+      });
     }
   });
 
@@ -2665,10 +2721,14 @@ describe('réseaux (07 §2, §9)', () => {
     await communities.join(community.id, demandeur);
     await prisma.user.update({ where: { id: demandeur }, data: { displayName: 'Aïcha Diop' } });
 
-    const { conversationId } = await communities.openModeratorsConversation(community.id, demandeur);
+    const { conversationId } = await communities.openModeratorsConversation(
+      community.id,
+      demandeur,
+    );
     const titreDe = async (lecteur: string) =>
-      (await messaging.listConversations(lecteur, { limit: 50 })).items.find((c) => c.id === conversationId)
-        ?.title;
+      (await messaging.listConversations(lecteur, { limit: 50 })).items.find(
+        (c) => c.id === conversationId,
+      )?.title;
 
     // Le porteur : « OUI ajoute » — un modérateur contacté par plusieurs membres
     // voyait autant de lignes au même nom. Le membre, lui, n'a qu'un fil par
@@ -2731,9 +2791,9 @@ describe('réseaux (07 §2, §9)', () => {
     // Le propriétaire d'un réseau sans modérateur. Le cas est réel : la planche
     // « À propos » de la vue propriétaire n'existe pas sur mobile, donc un
     // propriétaire sur téléphone voit la planche MEMBRE, bouton compris.
-    await expect(
-      communities.openModeratorsConversation(community.id, owner),
-    ).rejects.toMatchObject({ code: 'NO_MODERATORS_TO_CONTACT' });
+    await expect(communities.openModeratorsConversation(community.id, owner)).rejects.toMatchObject(
+      { code: 'NO_MODERATORS_TO_CONTACT' },
+    );
     expect(
       await prisma.conversation.count({
         where: { kind: 'COMMUNITY_MODERATION', communityId: community.id },

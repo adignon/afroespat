@@ -718,54 +718,68 @@ export class AuthService {
       phoneCountry.isActive &&
       (phoneCountry.kind === 'DESTINATION' || phoneCountry.kind === 'BOTH');
 
+    // Versions des documents lues AVANT la transaction : aucune lecture de plus à l'intérieur (voir `signupVersions`).
+    const consentVersions = await this.consents.signupVersions();
+
     try {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.user.create({
-          data: {
-            id: userId,
-            handle: provisionalHandle(userId),
-            displayName: '',
-            phase: 'PRE_DEPARTURE',
-            verificationLevel: 'L0',
-            originCountryId,
-            plan: 'FREE',
-            status: 'ACTIVE',
-            timezone: 'Europe/Paris',
-            // L'écran 1 de §5 — téléphone et OTP — vient d'être franchi. Laisser 0
-            // renverrait le membre sur l'écran qu'il vient de terminer.
-            onboardingStep: 1,
-            // `userId` est implicite : Prisma le déduit de la relation parente.
-            stats: { create: { computedAt: new Date() } },
-          },
-        });
+      await this.prisma.$transaction(
+        async (tx) => {
+          await tx.user.create({
+            data: {
+              id: userId,
+              handle: provisionalHandle(userId),
+              displayName: '',
+              phase: 'PRE_DEPARTURE',
+              verificationLevel: 'L0',
+              originCountryId,
+              plan: 'FREE',
+              status: 'ACTIVE',
+              timezone: 'Europe/Paris',
+              // L'écran 1 de §5 — téléphone et OTP — vient d'être franchi. Laisser 0
+              // renverrait le membre sur l'écran qu'il vient de terminer.
+              onboardingStep: 1,
+              // `userId` est implicite : Prisma le déduit de la relation parente.
+              stats: { create: { computedAt: new Date() } },
+            },
+          });
 
-        await tx.phoneNumber.create({
-          data: {
-            id: newId(),
+          await tx.phoneNumber.create({
+            data: {
+              id: newId(),
+              userId,
+              countryId: challenge.countryId,
+              phoneEncrypted,
+              phoneHmac: challenge.phoneHmac,
+              isPrimary: true,
+              isDestination,
+              verifiedAt: new Date(),
+            },
+          });
+
+          // §5 : `TERMS` et `PRIVACY` sont recueillis à l'écran 1, case obligatoire.
+          // Ils s'écrivent DANS la transaction de création : un compte sans preuve de
+          // consentement serait un compte qu'on n'a pas le droit d'avoir ouvert.
+          // L'IP du DÉFI, c'est-à-dire du moment où le membre a coché la case, et non
+          // celle de la vérification quelques secondes plus tard. La preuve doit dire
+          // quand et d'où l'acceptation a eu lieu.
+          await this.consents.recordSignupConsents(
+            tx,
             userId,
-            countryId: challenge.countryId,
-            phoneEncrypted,
-            phoneHmac: challenge.phoneHmac,
-            isPrimary: true,
-            isDestination,
-            verifiedAt: new Date(),
-          },
-        });
+            challenge.ip ?? undefined,
+            consentVersions,
+          );
 
-        // §5 : `TERMS` et `PRIVACY` sont recueillis à l'écran 1, case obligatoire.
-        // Ils s'écrivent DANS la transaction de création : un compte sans preuve de
-        // consentement serait un compte qu'on n'a pas le droit d'avoir ouvert.
-        // L'IP du DÉFI, c'est-à-dire du moment où le membre a coché la case, et non
-        // celle de la vérification quelques secondes plus tard. La preuve doit dire
-        // quand et d'où l'acceptation a eu lieu.
-        await this.consents.recordSignupConsents(tx, userId, challenge.ip ?? undefined);
-
-        await this.outbox.emit(tx, {
-          type: 'user.registered',
-          aggregateId: userId,
-          payload: { level: 'L0' },
-        });
-      });
+          await this.outbox.emit(tx, {
+            type: 'user.registered',
+            aggregateId: userId,
+            payload: { level: 'L0' },
+          });
+          // Marge pour les pics de charge : la limite par défaut de Prisma est de 5 s, et une connexion a été mesurée à
+          // 5,5 s (erreur 500 à la vérification du code). Les écritures de la transaction sont courtes ; c'est la file
+          // d'attente de la base qui s'allonge, d'où `maxWait` aussi.
+        },
+        { timeout: 15_000, maxWait: 10_000 },
+      );
     } catch (cause) {
       /**
        * DEUX VÉRIFICATIONS SIMULTANÉES DU MÊME NUMÉRO : la seconde heurte l'unicité de

@@ -87,6 +87,8 @@ interface Formulaire {
   statut: string;
   aide: boolean;
   visible: boolean;
+  /** « Apparaître dans les nouveaux arrivants » — `showAsNewcomer` (09 §2.4, vrai par défaut côté serveur). */
+  nouveau: boolean;
 }
 
 const vide: Formulaire = {
@@ -99,6 +101,7 @@ const vide: Formulaire = {
   statut: '',
   aide: false,
   visible: false,
+  nouveau: true,
 };
 
 /** `GET /me` → le formulaire. La source de vérité, et le point de comparaison. */
@@ -119,6 +122,7 @@ function depuisMe(me: MeResponse): Formulaire {
     statut: me.profile?.occupationStatus ?? '',
     aide: me.profile?.availableToHelp ?? false,
     visible: me.profile?.isPublic ?? false,
+    nouveau: me.profile?.showAsNewcomer ?? true,
   };
 }
 
@@ -253,7 +257,7 @@ export function useEditionProfil(): {
       setForm((f) => ({ ...f, [cle]: valeur }));
     };
 
-  const bascule = (cle: 'aide' | 'visible') => (): void => {
+  const bascule = (cle: 'aide' | 'visible' | 'nouveau') => (): void => {
     setForm((f) => ({ ...f, [cle]: !f[cle] }));
   };
 
@@ -327,6 +331,7 @@ export function useEditionProfil(): {
     }
     if (form.aide !== depart.aide) profil['availableToHelp'] = form.aide;
     if (form.visible !== depart.visible) profil['isPublic'] = form.visible;
+    if (form.nouveau !== depart.nouveau) profil['showAsNewcomer'] = form.nouveau;
 
     /**
      * LE FRONT PRÉVIENT AVEC LES SCHÉMAS PARTAGÉS, le serveur décide. `parse` levait
@@ -336,13 +341,15 @@ export function useEditionProfil(): {
      * caractères, séparateur final, majuscules), date d'arrivée dans le futur,
      * départ dans le passé, fuseau inconnu.
      */
-    const identiteValide = Object.keys(identite).length > 0 ? updateMeSchema.safeParse(identite) : null;
+    const identiteValide =
+      Object.keys(identite).length > 0 ? updateMeSchema.safeParse(identite) : null;
     if (identiteValide !== null && !identiteValide.success) {
       notifyError(identiteValide.error.issues[0]?.message ?? 'Une information est invalide.');
       setEnvoi(false);
       return;
     }
-    const profilValide = Object.keys(profil).length > 0 ? updateProfileSchema.safeParse(profil) : null;
+    const profilValide =
+      Object.keys(profil).length > 0 ? updateProfileSchema.safeParse(profil) : null;
     if (profilValide !== null && !profilValide.success) {
       notifyError(profilValide.error.issues[0]?.message ?? 'Une information est invalide.');
       setEnvoi(false);
@@ -416,6 +423,8 @@ export function useEditionProfil(): {
     onAide: bascule('aide'),
     visible: form.visible,
     onVisible: bascule('visible'),
+    nouveau: form.nouveau,
+    onNouveau: bascule('nouveau'),
     onPhoto,
     onEnregistrer,
     bloque: envoi || form.nom.trim() === '',

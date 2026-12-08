@@ -4830,8 +4830,17 @@ const K01_PROFIL_EDITABLE = {
     }
     positions.sort((a, b) => a.i - b.i);
 
+    /**
+     * LE RANG 1 EST DÉSORMAIS BRANCHÉ (2026-12-08) : `showAsNewcomer` existe côté serveur (`updateProfileSchema`, et
+     * `GET /me` le rend). L'ancien commentaire plus haut disait « aucune route ne l'accepte » : c'était vrai alors.
+     * Il n'est branché QUE sur la planche d'ordinateur (trois interrupteurs) : celle du téléphone n'en dessine que
+     * deux, et son rang 1 est « visible » — y poser « nouveaux arrivants » ferait basculer un réglage pour un autre.
+     */
     const INTERRUPTEURS = [
       { rang: 0, cle: 'aide', libelle: 'Disponible pour aider' },
+      ...(positions.length >= 3
+        ? [{ rang: 1, cle: 'nouveau', libelle: 'Apparaître dans les nouveaux arrivants' }]
+        : []),
       { rang: 2, cle: 'visible', libelle: 'Profil visible hors connexion' },
     ];
     for (const { rang, cle, libelle } of [...INTERRUPTEURS].reverse()) {

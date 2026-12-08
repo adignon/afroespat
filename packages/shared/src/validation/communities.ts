@@ -11,7 +11,13 @@ import {
   TopicPinKind,
   TopicStatus,
 } from '../enums/generated.js';
-import { MAX_PAGE_LIMIT, cursorQuerySchema, handleSchema, pageSchema, uuidSchema } from './pagination.js';
+import {
+  MAX_PAGE_LIMIT,
+  cursorQuerySchema,
+  handleSchema,
+  pageSchema,
+  uuidSchema,
+} from './pagination.js';
 
 /**
  * Schémas des réseaux — 07-reseaux.md §2, §3 et §4.
@@ -858,9 +864,16 @@ export const myCommunitySchema = communityPublicSchema
 
 export type MyCommunity = z.infer<typeof myCommunitySchema>;
 
-/** Un réseau de la DÉCOUVERTE : l'en-tête public, plus « déjà rejoint ». */
+/**
+ * Un réseau de la DÉCOUVERTE : l'en-tête public, plus « déjà rejoint » et l'état de MA demande.
+ *
+ * `joined` ne vaut vrai que pour une adhésion `ACTIVE`. `myStatus` dit le reste : `PENDING` (ma demande attend la
+ * réponse de l'équipe du réseau), `INVITED`, ou `null`. Sans lui, la carte d'un réseau « sur demande » restait sur
+ * « Demander » après le clic : le serveur avait enregistré la demande, l'écran ne le disait pas. Facultatif en lecture
+ * pour qu'un client plus récent que l'API ne rejette pas la réponse.
+ */
 export const discoverCommunitySchema = communityPublicSchema
-  .extend({ joined: z.boolean() })
+  .extend({ joined: z.boolean(), myStatus: z.enum(CommunityMemberStatus).nullable().optional() })
   .strict();
 
 export type DiscoverCommunity = z.infer<typeof discoverCommunitySchema>;
