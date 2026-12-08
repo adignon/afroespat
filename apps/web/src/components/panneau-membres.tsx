@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { HELP_TYPE_LABELS, type PublicProfileResponse } from '@app/shared';
+import { type PublicProfileResponse } from '@app/shared';
+import { libelleType } from '@/lib/types-entraide';
 import { displayMessageFor } from '@/lib/api/index';
 import { fondAvatar } from '@/lib/avatar';
 import { fetchProfilMembre } from '@/screens/reseaux/api';
@@ -384,7 +385,7 @@ function ApercuMembre({
             {profil.availableToHelp
               ? profil.helpTypes.length === 0
                 ? 'Disponible pour aider.'
-                : `Disponible pour aider : ${profil.helpTypes.map((h) => HELP_TYPE_LABELS[h]).join(', ')}.`
+                : `Disponible pour aider : ${profil.helpTypes.map((h) => libelleType(h)).join(', ')}.`
               : 'Pas disponible pour aider pour le moment.'}
           </Rubrique>
         </>

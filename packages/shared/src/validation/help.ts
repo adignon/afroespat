@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   HelpKind,
   HelpStatus,
-  HelpType,
   Phase,
   VerificationLevel,
 } from '../enums/generated.js';
@@ -29,80 +28,42 @@ import {
 export const helpKindSchema = z.enum(['REQUEST', 'OFFER']);
 
 /**
- * LES CINQ TYPES D'UNE DEMANDE — un SOUS-ENSEMBLE de `HelpType` depuis la fusion.
+ * LES TYPES D'ENTRAIDE SONT DÉFINIS PAR LES ADMINS (table `help_types`).
  *
- * Les deux énumérations n'en font plus qu'une (le porteur : « il ne faut en garder
- * qu'un seul »), mais LA RÈGLE MÉTIER N'A PAS FUSIONNÉ AVEC ELLES. §2.1 pose que
- * ni le logement ni l'emploi ne sont de l'entraide — ils vivent dans Services — et
- * `WELCOME` n'est pas un type de DEMANDE : c'est une disponibilité de profil.
- *
- * Le sous-ensemble est donc écrit ici, et il l'était déjà implicitement par la
- * seconde énumération. Ce qui change : il se lit maintenant comme une RESTRICTION
- * assumée, et non comme une divergence de schéma qu'il fallait expliquer.
+ * Un type n'est donc plus une énumération figée : c'est un CODE (majuscules,
+ * chiffres, tiret bas) dont l'existence, le libellé, l'ordre et la visibilité sont
+ * lus sur le serveur (`GET /help/types`). Le service refuse un code inconnu ou
+ * inactif ; le schéma ci-dessous ne vérifie que la FORME.
  */
+export const helpTypeSchema = z.string().regex(/^[A-Z][A-Z0-9_]{1,29}$/, 'Code invalide');
+export const helpTypeInputSchema = helpTypeSchema;
+export type HelpTypeInput = z.infer<typeof helpTypeSchema>;
+
+/** Les types livrés d'origine : valeurs de secours quand le serveur n'a pas répondu. */
 export const HELP_REQUEST_TYPES = ['PAPERWORK', 'SERVICE', 'RIDE', 'MATERIAL', 'OTHER'] as const;
 
-export const helpTypeSchema = z.enum(HELP_REQUEST_TYPES);
+/** Un type d'entraide tel que le serveur le décrit. */
+export const helpTypeDefSchema = z.object({
+  code: helpTypeSchema,
+  label: z.string().min(1).max(40),
+  sortOrder: z.number().int(),
+  active: z.boolean(),
+  requestable: z.boolean(),
+  profileSelectable: z.boolean(),
+  matches: z.array(helpTypeSchema),
+});
+export type HelpTypeDef = z.infer<typeof helpTypeDefSchema>;
 
-/**
- * Ce que le composeur peut ENVOYER : les cinq types, plus les deux qui doivent
- * être refusés par un message clair.
- *
- * Pourquoi accepter `HOUSING` et `JOB` au lieu de les laisser tomber sur
- * l'énumération : §4 exige `USE_SERVICES` — « Pour un logement ou un emploi,
- * utilisez Services. » Un simple `VALIDATION_FAILED` sur le champ `type` dirait
- * au membre que sa saisie est mal formée, alors qu'elle est comprise et qu'on
- * sait exactement où l'envoyer.
- */
-export const helpTypeInputSchema = z.enum([...HELP_REQUEST_TYPES, 'HOUSING', 'JOB']);
+export const helpTypesResponseSchema = z.object({ items: z.array(helpTypeDefSchema) });
 
-export type HelpTypeInput = z.infer<typeof helpTypeInputSchema>;
-
-/** Les deux types qui relèvent de Services (module 10) et non de l'entraide. */
-export const HELP_TYPES_IN_SERVICES: readonly HelpTypeInput[] = ['HOUSING', 'JOB'];
-
-/**
- * Correspondance entre les types d'aide DÉCLARÉS au profil (`user_profiles.
- * help_types`) et les types de DEMANDE. Sert à « Vous pouvez aider » (§2.6).
- *
- * ── DEPUIS LA FUSION, LA PLUPART SONT DES IDENTITÉS ───────────────────────
- *
- * Il y avait DEUX énumérations qui ne coïncidaient pas, et c'est ce qui rendait
- * cette table nécessaire. Elles n'en font plus qu'une : un membre qui se déclare
- * disponible pour un TRAJET porte désormais `RIDE`, exactement le type d'une
- * demande de trajet, et le rapprochement est direct. Avant la fusion il portait
- * `OTHER`, comme celui disponible pour du matériel — les deux étaient
- * indistinguables, et c'est le défaut que le porteur a fait corriger.
- *
- * La table SUBSISTE pour les trois cas qui ne sont pas des identités, et ce ne
- * sont pas des oublis :
- *
- *   · `HOUSING` et `JOB` ne correspondent à RIEN : §2.1 les renvoie à Services ;
- *   · `WELCOME` (« aider à l'arrivée ») couvre les trois formes concrètes que
- *     prend l'accueil dans §2.1 — rendre un service, emmener, prêter.
- *
- *   · `HOUSING` et `JOB` ne correspondent à RIEN ici : §2.1 les renvoie à
- *     Services. Un membre qui ne déclare que ceux-là n'a donc aucune suggestion
- *     d'entraide — et c'est la bonne réponse, pas un trou.
- *   · `WELCOME` (« aider à l'arrivée ») couvre les trois formes concrètes que
- *     prend l'accueil dans §2.1 : rendre un service, emmener quelqu'un, prêter
- *     du matériel.
- */
-export const HELP_TYPES_FROM_PROFILE: Record<
-  (typeof HelpType)[number],
-  readonly (typeof HELP_REQUEST_TYPES)[number][]
-> = {
-  PAPERWORK: ['PAPERWORK'],
-  WELCOME: ['SERVICE', 'RIDE', 'MATERIAL'],
-  OTHER: ['OTHER'],
-  HOUSING: [],
-  JOB: [],
-  // Les trois que la fusion rend DIRECTS : le profil et la demande disent le
-  // même mot, et « Vous pouvez aider » n'a plus à les deviner.
-  SERVICE: ['SERVICE'],
-  RIDE: ['RIDE'],
-  MATERIAL: ['MATERIAL'],
-};
+/** Charge utile admin : création (avec code) et modification (sans code). */
+export const adminHelpTypeCreateSchema = helpTypeDefSchema.omit({ sortOrder: true }).extend({
+  sortOrder: z.number().int().min(0).max(9999).default(100),
+  label: z.string().trim().min(1).max(40),
+});
+export const adminHelpTypeUpdateSchema = adminHelpTypeCreateSchema.omit({ code: true }).partial();
+export type AdminHelpTypeCreate = z.infer<typeof adminHelpTypeCreateSchema>;
+export type AdminHelpTypeUpdate = z.infer<typeof adminHelpTypeUpdateSchema>;
 
 // ── Textes imposés (T2 §6) ──────────────────────────────────────────────────
 
@@ -140,7 +101,7 @@ export const HELP_SAFETY_BANNER =
  * le signalaient déjà, chacune de son côté : « Logement », « Accueil » et
  * « Autre » ne sont écrits sur aucune planche ni dans `T2`.
  */
-export const HELP_TYPE_LABELS: Record<(typeof HelpType)[number], string> = {
+export const HELP_TYPE_LABELS: Record<string, string> = {
   PAPERWORK: 'Démarches',
   SERVICE: 'Service',
   RIDE: 'Trajet',
@@ -150,6 +111,11 @@ export const HELP_TYPE_LABELS: Record<(typeof HelpType)[number], string> = {
   WELCOME: 'Accueil',
   OTHER: 'Autre',
 };
+
+/** Libellé d'un code : celui du serveur s'il est connu, sinon la valeur de secours. */
+export function helpTypeLabel(code: string, defs?: readonly HelpTypeDef[]): string {
+  return defs?.find((d) => d.code === code)?.label ?? HELP_TYPE_LABELS[code] ?? code;
+}
 
 /** Rappel du composeur (§2.1), et message de l'erreur `USE_SERVICES`. */
 export const HELP_USE_SERVICES_HINT = 'Pour un logement ou un emploi, utilisez Services.';

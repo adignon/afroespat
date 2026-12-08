@@ -4,16 +4,16 @@ import { NAVIGATION_ADMIN, entreeDuChemin, navigationPour, peutOuvrir, quiPeut, 
 describe('la navigation de l’administration', () => {
   const toutes = NAVIGATION_ADMIN.flatMap((g) => g.entrees);
 
-  it('range les quinze écrans par métier, sans doublon', () => {
+  it('range les seize écrans par métier, sans doublon', () => {
     expect(NAVIGATION_ADMIN.map((g) => g.titre)).toEqual(['Pilotage', 'Communauté', 'Contenu', 'Offre', 'Configuration']);
-    expect(toutes).toHaveLength(15);
-    expect(new Set(toutes.map((e) => e.href)).size).toBe(15);
+    expect(toutes).toHaveLength(16);
+    expect(new Set(toutes.map((e) => e.href)).size).toBe(16);
     for (const e of toutes) expect(e.href.startsWith('/admin')).toBe(true);
   });
 
   it('un rôle ne voit que les écrans qu’il peut traiter', () => {
     const libelles = (r: Parameters<typeof navigationPour>[0]) => navigationPour(r).flatMap((g) => g.entrees.map((e) => e.libelle));
-    expect(libelles('SUPER_ADMIN')).toHaveLength(15);
+    expect(libelles('SUPER_ADMIN')).toHaveLength(16);
     // Un modérateur ouvre la modération et le journal d'audit (Réglages), mais pas les référentiels.
     expect(libelles('MODERATOR')).toContain('Modération');
     expect(libelles('MODERATOR')).toContain('Réglages');

@@ -171,7 +171,13 @@ export class NotificationEventsService {
     // Une OFFRE n'a personne à alerter : c'est déjà quelqu'un qui propose.
     if (kind !== 'REQUEST') return;
 
-    const profileType = PROFILE_HELP_TYPE[type] ?? null;
+    // Les profils dont le type d'aide couvre ce type de demande : le même code, plus
+    // ceux dont les « correspondances » (définies par les admins) le contiennent.
+    const covering = await this.prisma.helpTypeDef.findMany({
+      where: { matches: { has: type } },
+      select: { code: true },
+    });
+    const profileTypes = [...new Set([type, ...covering.map((c) => c.code)])];
 
     const candidates = await this.prisma.user.findMany({
       where: {
@@ -184,7 +190,7 @@ export class NotificationEventsService {
           // Le type n'est confronté QUE s'il a un équivalent dans le profil : sans
           // équivalent, on s'en tient à la ville et à la disponibilité, plutôt que
           // de ne prévenir personne.
-          ...(profileType === null ? {} : { helpTypes: { has: profileType } }),
+          helpTypes: { hasSome: profileTypes },
         },
       },
       select: { id: true },
@@ -1687,29 +1693,6 @@ export function alertMatchTitle(kind: 'HOUSING' | 'JOB', count: number): string 
     ? 'Une nouvelle offre correspond à votre alerte emploi'
     : `${count} nouvelles offres correspondent à votre alerte emploi`;
 }
-
-/**
- * DEUX ÉNUMÉRATIONS DE « TYPE D'AIDE », ET ELLES NE SE RECOUVRENT PAS.
- *
- * `help_requests.type` est un `HelpType` (module 06) : PAPERWORK, SERVICE, RIDE,
- * MATERIAL, OTHER. `user_profiles.help_types` est un `HelpType[]` (module 01) :
- * PAPERWORK, HOUSING, JOB, WELCOME, OTHER.
- *
- * Passer l'un pour l'autre à PostgreSQL lève sur le cast d'énumération, avec un
- * message VIDE — c'est ce qui est arrivé sur une demande `RIDE` : le gestionnaire
- * échouait, l'événement était rejoué dix fois, et le journal ne disait que
- * « notifications a échoué ». Trouvé en publiant une demande par l'API ; un `as
- * never` dans la requête Prisma masquait le problème à la compilation.
- *
- * Cette table dit ce qui se correspond RÉELLEMENT. `SERVICE`, `RIDE` et `MATERIAL`
- * n'ont aucun équivalent côté profil : c'est une divergence de schéma à signaler,
- * pas une correspondance à inventer — associer `RIDE` à `OTHER` enverrait « vous
- * pouvez aider » à des gens qui n'ont rien demandé.
- */
-const PROFILE_HELP_TYPE: Record<string, 'PAPERWORK' | 'HOUSING' | 'JOB' | 'WELCOME' | 'OTHER'> = {
-  PAPERWORK: 'PAPERWORK',
-  OTHER: 'OTHER',
-};
 
 /**
  * La charge d'un événement est du JSON venu de la base : son type est `unknown`, et

@@ -5,8 +5,6 @@ import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import {
   HELP_LIMITS,
-  HELP_REQUEST_TYPES,
-  HELP_TYPE_LABELS,
   helpDetailResponseSchema,
   helpPrivateReplyResponseSchema,
   helpResponseCreatedSchema,
@@ -15,6 +13,7 @@ import { FenetreConfirmation } from '@/components/fenetre-confirmation';
 import { FenetreSignalement } from '@/components/fenetre-signalement';
 import { MenuRond } from '@/components/menu-rond';
 import { memberApi, voidResponse } from '@/lib/api/index';
+import { libelleType, useTypesEntraide } from '@/lib/types-entraide';
 import type { ActionDemande, ActionReponse } from '@/screens/entraide/actions-types';
 import {
   Alerte,
@@ -167,7 +166,10 @@ function FeuilleEdition({
   readonly onFermer: () => void;
 }) {
   const { lancer, occupe, fenetre } = useGeste();
-  const [type, setType] = useState(action.type);
+  const typesDemandables = useTypesEntraide()
+    .filter((d) => d.active && d.requestable)
+    .map((d) => d.code);
+  const [type, setType] = useState<string>(action.type);
   const [title, setTitle] = useState(action.titre);
   const [body, setBody] = useState(action.corps);
   const [dueDate, setDueDate] = useState(action.echeance);
@@ -214,9 +216,9 @@ function FeuilleEdition({
         }
       >
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {HELP_REQUEST_TYPES.map((t) => (
+          {typesDemandables.map((t) => (
             <Pastille key={t} actif={type === t} onClick={() => setType(t)}>
-              {HELP_TYPE_LABELS[t]}
+              {libelleType(t)}
             </Pastille>
           ))}
         </div>

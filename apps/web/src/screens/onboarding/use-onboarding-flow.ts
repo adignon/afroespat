@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTypesEntraide } from '@/lib/types-entraide';
 import {
   analyserNumero,
   handleSchema,
@@ -203,6 +204,8 @@ export interface FlowResult {
  */
 export function useOnboardingFlow(step: number, initialError: string | null = null): FlowResult {
   const router = useRouter();
+  // Les types d'aide viennent du serveur : re-rendre quand ils arrivent.
+  const typesAide = useTypesEntraide();
   const [busy, setBusy] = useState(false);
   const [levelRequired, setLevelRequired] = useState<LevelRequiredDetailsParsed | null>(null);
 
@@ -898,6 +901,7 @@ export function useOnboardingFlow(step: number, initialError: string | null = nu
       phaseServeur,
       skillCatalogue,
       languageCatalogue,
+      typesAide,
       templates,
       resendIn,
       onResend,

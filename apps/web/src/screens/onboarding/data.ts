@@ -12,7 +12,8 @@ import {
   formaterSaisieNumero,
   numeroValide,
 } from '@app/shared';
-import type { HelpType, OccupationStatus } from '@app/shared';
+import type { OccupationStatus } from '@app/shared';
+import { typesEntraide } from '@/lib/types-entraide';
 import { createAnnounce, goalCards, type GoalCard, type JourneyTemplateChoice } from './from-api';
 import { drapeauDe } from './drapeau';
 import type { ChoixItem } from './choix-referentiel';
@@ -255,18 +256,12 @@ const OCCUPATIONS = [
  * huit pastilles sans tenir cette borne ferait refuser l'enregistrement par le
  * serveur, sur un écran qui aurait laissé cocher.
  */
-const HELP_TYPES = [
-  // Les cinq de la planche.
-  { label: 'Démarches', code: 'PAPERWORK' },
-  { label: 'Relecture CV', code: 'JOB' },
-  { label: 'Trajet', code: 'RIDE' },
-  { label: 'Traduction', code: 'SERVICE' },
-  { label: 'Matériel', code: 'MATERIAL' },
-  // Les trois que la fusion rend disponibles, avec les mots de `HELP_TYPE_LABELS`.
-  { label: 'Logement', code: 'HOUSING' },
-  { label: 'Accueil', code: 'WELCOME' },
-  { label: 'Autre', code: 'OTHER' },
-] as const;
+/** Les types d'aide proposés : définis par les admins (`GET /help/types`). */
+function aidesProposees(): readonly { readonly label: string; readonly code: string }[] {
+  return typesEntraide()
+    .filter((t) => t.active && t.profileSelectable)
+    .map((t) => ({ label: t.label, code: t.code }));
+}
 
 /**
  * `updateProfileSchema` : dix compétences et dix langues au plus. La borne vit
@@ -338,8 +333,9 @@ export function occupationCode(index: number): OccupationStatus {
 }
 
 /** Les codes des types d'aide retenus, sans doublon. */
-export function helpTypeCodes(indexes: readonly number[]): HelpType[] {
-  return [...new Set(indexes.map((i) => HELP_TYPES[i]?.code ?? 'OTHER'))];
+export function helpTypeCodes(indexes: readonly number[]): string[] {
+  const aides = aidesProposees();
+  return [...new Set(indexes.flatMap((i) => (aides[i] === undefined ? [] : [aides[i].code])))];
 }
 
 const chip = (label: string, on: boolean, onPick: () => void): Chip => ({
@@ -1381,7 +1377,7 @@ export function onboardingVals(
      * même constante qui empêche le sixième appui.
      */
     helpTypesCount: `${String(state.helpChoices.length)} / ${String(HELP_TYPES_MAX)}`,
-    helpTypes: HELP_TYPES.map((h, i) => {
+    helpTypes: aidesProposees().map((h, i) => {
       const on = state.helpChoices.includes(i);
       const plein = !on && state.helpChoices.length >= HELP_TYPES_MAX;
       return chip(h.label, on, () => {

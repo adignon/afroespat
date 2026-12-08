@@ -63,6 +63,14 @@ export class HelpController {
 
   // ── Lectures ──────────────────────────────────────────────────────────────
 
+  /** Déclarée AVANT `:id` (voir 1.). Les types sont définis par les admins. */
+  @Get('types')
+  @RequiresCapability('content.read')
+  @ApiOperation({ summary: 'Les types d’entraide actifs, définis par les admins' })
+  types() {
+    return this.help.listTypes();
+  }
+
   @Get()
   @RequiresCapability('content.read')
   @ApiOperation({ summary: 'Demandes et offres d’entraide, filtrées par ville, type et état' })

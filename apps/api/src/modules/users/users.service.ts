@@ -459,6 +459,17 @@ export class UsersService {
   // de `packages/shared` la source unique, et recopier la forme ici garantit
   // qu'un champ ajouté au schéma sera oublié de ce côté.
   async updateProfile(userId: string, patch: UpdateProfile): Promise<MeResponse> {
+    if (patch.helpTypes !== undefined && patch.helpTypes.length > 0) {
+      // Les types d'aide sont définis par les admins : un code inconnu, inactif ou
+      // non proposé au profil est refusé.
+      const ok = await this.prisma.helpTypeDef.findMany({
+        where: { code: { in: patch.helpTypes }, active: true, profileSelectable: true },
+        select: { code: true },
+      });
+      if (ok.length !== new Set(patch.helpTypes).size) {
+        throw ApiError.validation([{ path: 'helpTypes', code: 'UNKNOWN_HELP_TYPE', message: 'Type d’aide inconnu.' }]);
+      }
+    }
     await this.prisma.$transaction(async (tx) => {
       // Le profil peut ne pas exister encore : l'onboarding le crée à l'écran 5,
       // et il est passable. `upsert` plutôt que `update` — sinon un membre qui a

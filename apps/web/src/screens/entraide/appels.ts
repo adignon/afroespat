@@ -17,9 +17,9 @@ import {
   type MeResponse,
   type Phase,
   type PublicProfileResponse,
-  HELP_TYPE_LABELS,
 } from '@app/shared';
 import { fetchMe, memberApi } from '@/lib/api/index';
+import { chargerTypesEntraide, libelleType, typesDemandables } from '@/lib/types-entraide';
 import type { BandeauEntraide, CompteursEntraide, MembreDessine } from './data';
 import { toutesLesPages } from '@/lib/toutes-les-pages';
 import type { EtatVide, FiltreTypeDemande, LigneDemande, PorteeFil } from '../h01/data';
@@ -100,7 +100,6 @@ import { fondAvatar } from '@/lib/avatar';
  * types, depuis que les deux énumérations n'en font plus qu'une. Deux tables
  * disant le même vocabulaire finiraient par se contredire.
  */
-const CATEGORIES_FR = HELP_TYPE_LABELS;
 
 
 const PHASES_FR: Record<Phase, string> = {
@@ -356,14 +355,13 @@ function membreDessine(membre: HelpMember, rang: number): MembreDessine {
  * serveur connaît `PAPERWORK · SERVICE · RIDE · MATERIAL · OTHER`. La table fait
  * la correspondance, et l'ordre est celui de la planche.
  */
-const TYPES_FIL: readonly { readonly cle: string; readonly libelle: string }[] = [
-  { cle: '*', libelle: 'Tout' },
-  { cle: 'PAPERWORK', libelle: 'Démarches' },
-  { cle: 'SERVICE', libelle: 'Service' },
-  { cle: 'RIDE', libelle: 'Trajet' },
-  { cle: 'MATERIAL', libelle: 'Matériel' },
-  { cle: 'OTHER', libelle: 'Autre' },
-];
+/** « Tout », puis les types actifs que l'admin propose en filtre, dans son ordre. */
+function typesFil(): readonly { readonly cle: string; readonly libelle: string }[] {
+  return [
+    { cle: '*', libelle: 'Tout' },
+    ...typesDemandables().map((t) => ({ cle: t.code, libelle: t.label })),
+  ];
+}
 
 /**
  * LES DEUX ÉTATS D'UNE PASTILLE, DANS LES COULEURS DE LA MAQUETTE, UNE SEULE FOIS.
@@ -418,7 +416,7 @@ function filtresType(
   onChoisir: (cle: string) => void,
   desactive = false,
 ): readonly FiltreTypeDemande[] {
-  return TYPES_FIL.map((t) => {
+  return typesFil().map((t) => {
     /** Éteinte, AUCUNE n'est allumée : un filtre allumé qui ne filtre rien mentirait. */
     const actif = !desactive && t.cle === choisi;
     return {
@@ -579,7 +577,7 @@ function ligneDemande(d: HelpCard, rang: number): LigneDemande {
     fond: close ? '#F6F8F7' : parcours ? '#FFFBF8' : '#fff',
     trait: parcours && !close ? '1.5px solid #E0733A' : '1px solid #E6EBE9',
     deParcours: parcours && !close,
-    categorie: CATEGORIES_FR[d.type] ?? d.type,
+    categorie: libelleType(d.type),
     categorieFond: categorie.fond,
     categorieEncre: categorie.encre,
     etat: close ? 'Résolue' : '',
@@ -681,7 +679,7 @@ function videDuFil(
         };
   }
 
-  const categorie = TYPES_FIL.find((t) => t.cle === type);
+  const categorie = typesFil().find((t) => t.cle === type);
   return {
     titre:
       type === '*' || categorie === undefined
@@ -775,6 +773,7 @@ export async function chargerH01({
   readonly onPortee?: (cle: PorteeChoisie) => void;
   readonly onType?: (cle: string) => void;
 } = {}): Promise<H01Data> {
+  await chargerTypesEntraide();
   const [{ moi, reputation, compteurs, avertissement, profil }, liste] = await Promise.all([
     chargerBandeau(),
     listeDuFil(portee, type),
@@ -820,6 +819,7 @@ export async function chargerH01({
  * vide ferait croire à une demande sans réponses.
  */
 export async function chargerH02(id: string): Promise<H02Data> {
+  await chargerTypesEntraide();
   const [bandeau, detail] = await Promise.all([
     bandeauSeul(),
     memberApi.get(`/help/${encodeURIComponent(id)}`, helpDetailResponseSchema),
@@ -844,7 +844,7 @@ export async function chargerH02(id: string): Promise<H02Data> {
       titre: requete.title,
       corps: requete.body,
       type: requete.type,
-      categorie: CATEGORIES_FR[requete.type],
+      categorie: libelleType(requete.type),
       // `dueDate` est un horodatage complet : le champ de date veut AAAA-MM-JJ.
       echeance: requete.dueDate === null ? '' : requete.dueDate.slice(0, 10),
       deParcours: requete.fromJourney,
@@ -953,6 +953,7 @@ export const chargerH03 = (): Promise<H03Data> => bandeauSeul();
  * charge déjà le profil public pour la réputation, donc le nom est là.
  */
 export async function chargerH05(): Promise<H05Data> {
+  await chargerTypesEntraide();
   const { moi, reputation, compteurs, avertissement, profil } = await chargerBandeau();
   return { moi, reputation, compteurs, avertissement, ville: profil.city?.name ?? '—' };
 }
@@ -1030,7 +1031,7 @@ function echeanceCourte(dueDate: string | null, createdAt: string, maintenant = 
 function ligneSuggestion(d: HelpCard, rang: number): LigneSuggestion {
   const nom = d.author.displayName;
   return {
-    categorie: CATEGORIES_FR[d.type] ?? d.type,
+    categorie: libelleType(d.type),
     motif: d.fromJourney ? ligneParcours(d) : 'Correspond à vos types d’aide',
     delai: echeanceCourte(d.dueDate, d.createdAt),
     titre: d.title,
@@ -1166,6 +1167,7 @@ export async function chargerH06(handle: string): Promise<H06Data> {
  * réelle de la route — et non une heuristique de fraîcheur inventée ici.
  */
 export async function chargerH09(): Promise<H09Data> {
+  await chargerTypesEntraide();
   const [bandeau, mine] = await Promise.all([
     bandeauSeul(),
     // Les compteurs portent sur TOUTES les demandes : on suit `nextCursor` (lot E2).
@@ -1198,6 +1200,7 @@ export async function chargerH09(): Promise<H09Data> {
  * masque pas l'écart derrière une pagination muette : on le remonte.
  */
 export async function chargerH10(): Promise<H10Data> {
+  await chargerTypesEntraide();
   const [bandeau, mes] = await Promise.all([
     bandeauSeul(),
     // Compteurs et liste portent sur TOUTES les réponses : on suit `nextCursor` (lot E2).
@@ -1227,7 +1230,7 @@ export async function chargerH10(): Promise<H10Data> {
        * divergeraient au premier changement.
        */
       liste: mes.items.map((r) => ({
-        categorie: CATEGORIES_FR[r.request.type],
+        categorie: libelleType(r.request.type),
         age: ageCourt(r.createdAt),
         auteur: r.request.author.displayName,
         titre: r.request.title,

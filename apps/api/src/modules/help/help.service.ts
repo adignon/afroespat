@@ -5,7 +5,6 @@ import {
   HELP_ERROR_MESSAGES,
   HELP_LIMITS,
   HELP_SAFETY_BANNER,
-  HELP_TYPES_FROM_PROFILE,
   HELP_USE_SERVICES_HINT,
   type CreateHelp,
   type CreateHelpResponse,
@@ -204,8 +203,10 @@ export class HelpService {
     });
 
     // Les types déclarés au profil, traduits vers ceux de l'entraide (§2.6).
+    const defs = await this.prisma.helpTypeDef.findMany({ select: { code: true, matches: true } });
+    const matchesOf = new Map(defs.map((d) => [d.code, d.matches]));
     const declared = new Set(
-      (me.profile?.helpTypes ?? []).flatMap((t) => [...HELP_TYPES_FROM_PROFILE[t]]),
+      (me.profile?.helpTypes ?? []).flatMap((t) => matchesOf.get(t) ?? [t]),
     );
     const completedDefinitions = await this.completedStepDefinitions(actor.userId);
 
@@ -415,7 +416,7 @@ export class HelpService {
       throw ApiError.levelRequired('help.offer', actor.level);
     }
 
-    const type = this.assertHelpType(input.type);
+    const type = await this.assertHelpType(input.type);
     this.assertPublishable(input.title, input.body);
 
     const city = await this.prisma.city.findUnique({
@@ -476,7 +477,7 @@ export class HelpService {
     if (request.status !== 'OPEN') this.fail('REQUEST_CLOSED');
 
     const data: Prisma.HelpRequestUpdateInput = {};
-    if (patch.type !== undefined) data.type = this.assertHelpType(patch.type);
+    if (patch.type !== undefined) data.type = await this.assertHelpType(patch.type);
     if (patch.title !== undefined) data.title = patch.title;
     if (patch.body !== undefined) data.body = patch.body;
     if (patch.dueDate !== undefined) {
@@ -1064,11 +1065,32 @@ export class HelpService {
    * §2.1 : « Le logement et l'emploi ne sont pas des types d'entraide : ils
    * vivent dans Services (module 10). »
    */
-  private assertHelpType(type: HelpTypeInput) {
-    if (type === 'HOUSING' || type === 'JOB') {
-      this.fail('USE_SERVICES', { type, section: 'services' });
+  private async assertHelpType(type: HelpTypeInput): Promise<string> {
+    const def = await this.prisma.helpTypeDef.findUnique({ where: { code: type } });
+    if (def === null || !def.active) {
+      throw ApiError.validation([{ path: 'type', code: 'UNKNOWN_HELP_TYPE', message: 'Type d’entraide inconnu.' }]);
     }
+    if (!def.requestable) this.fail('USE_SERVICES', { type, section: 'services' });
     return type;
+  }
+
+  /** Les types définis par les admins ; les inactifs ne sortent que si on les demande. */
+  async listTypes(includeInactive = false) {
+    const items = await this.prisma.helpTypeDef.findMany({
+      where: includeInactive ? {} : { active: true },
+      orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
+    });
+    return {
+      items: items.map((d) => ({
+        code: d.code,
+        label: d.label,
+        sortOrder: d.sortOrder,
+        active: d.active,
+        requestable: d.requestable,
+        profileSelectable: d.profileSelectable,
+        matches: d.matches,
+      })),
+    };
   }
 
   /** Règles locales de modération (13 §2) sur le titre et le corps. */

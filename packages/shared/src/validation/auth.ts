@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  HelpType,
   KycStatus,
   OccupationStatus,
   Phase,
@@ -8,6 +7,7 @@ import {
   UserStatus,
   VerificationLevel,
 } from '../enums/generated.js';
+import { helpTypeSchema } from './help.js';
 import { handleSchema, uuidSchema } from './pagination.js';
 import { PHONE_REFUS_MESSAGES } from './phone-refus.js';
 
@@ -193,7 +193,7 @@ export const updateProfileSchema = z
      * diffèrent, et une liste recopiée à la main ne dit pas laquelle des deux elle
      * voulait dire — c'est précisément pourquoi elle est importée.
      */
-    helpTypes: z.array(z.enum(HelpType)).max(5).optional(),
+    helpTypes: z.array(helpTypeSchema).max(5).optional(),
     languageIds: z.array(uuidSchema).max(10).optional(),
     skillIds: z.array(uuidSchema).max(10).optional(),
     /** Profil visible hors connexion. Par défaut non — l'option la plus protectrice. */
@@ -327,7 +327,7 @@ export const meResponseSchema = z.object({
       bio: z.string().nullable(),
       occupationStatus: z.enum(OccupationStatus),
       availableToHelp: z.boolean(),
-      helpTypes: z.array(z.enum(HelpType)),
+      helpTypes: z.array(helpTypeSchema),
       isPublic: z.boolean(),
       showAsNewcomer: z.boolean(),
     })
@@ -499,7 +499,7 @@ export const publicProfileResponseSchema = z
     /** `null` quand le membre n'a pas encore de profil : le service le rend tel quel. */
     occupationStatus: z.enum(OccupationStatus).nullable(),
     availableToHelp: z.boolean(),
-    helpTypes: z.array(z.enum(HelpType)),
+    helpTypes: z.array(helpTypeSchema),
     memberSince: z.string().datetime(),
     stats: z
       .object({

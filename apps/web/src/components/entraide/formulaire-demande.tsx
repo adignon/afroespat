@@ -4,8 +4,6 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   HELP_LIMITS,
-  HELP_REQUEST_TYPES,
-  HELP_TYPE_LABELS,
   HELP_USE_SERVICES_HINT,
   createHelpSchema,
   helpDetailResponseSchema,
@@ -15,6 +13,7 @@ import {
 import { fetchMe, memberApi } from '@/lib/api/index';
 import { Alerte, BOUTON_PLEIN, CHAMP, Compteur, LIBELLE, Pastille, Segments, eteint } from './atomes';
 import { useGeste } from './geste';
+import { libelleType, useTypesEntraide } from '@/lib/types-entraide';
 
 /**
  * AJOUT HORS MAQUETTE — le composeur de H03, avec de VRAIS champs.
@@ -54,7 +53,10 @@ export function FormulaireDemande({
   const uid = useId();
   const { lancer, occupe, fenetre } = useGeste();
   const [kind, setKind] = useState<'REQUEST' | 'OFFER'>('REQUEST');
-  const [type, setType] = useState<(typeof HELP_REQUEST_TYPES)[number]>('PAPERWORK');
+  const typesDemandables = useTypesEntraide()
+    .filter((d) => d.active && d.requestable)
+    .map((d) => d.code);
+  const [type, setType] = useState<string>('PAPERWORK');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [cityId, setCityId] = useState('');
@@ -152,7 +154,7 @@ export function FormulaireDemande({
       <div>
         {mobile ? null : <div style={LIBELLE}>Type</div>}
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Type">
-          {HELP_REQUEST_TYPES.map((t) => (
+          {typesDemandables.map((t) => (
             <Pastille
               key={t}
               actif={type === t}
@@ -160,7 +162,7 @@ export function FormulaireDemande({
                 setType(t);
               }}
             >
-              {HELP_TYPE_LABELS[t]}
+              {libelleType(t)}
             </Pastille>
           ))}
         </div>

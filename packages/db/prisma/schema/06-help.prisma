@@ -18,12 +18,26 @@ enum HelpKind {
   OFFER
 }
 
-/// `HelpType` A DISPARU — voir `HelpType` dans `01-identity.prisma`.
-///
-/// Les deux enums coexistaient avec trois membres sur cinq différents, et une
-/// demande ne pouvait donc pas être rapprochée d'un profil disponible. Le porteur
-/// a tranché : un seul. L'union porte les huit valeurs, chaque membre de
-/// `HelpType` y ayant son homonyme — la conversion s'est faite par nom.
+/// Type d'entraide DÉFINI PAR LES ADMINS (libellé, ordre, visibilité). Le code
+/// (PAPERWORK, RIDE…) est la clé stockée sur les demandes et les profils.
+model HelpTypeDef {
+  code              String   @id
+  label             String
+  sortOrder         Int      @default(0) @map("sort_order")
+  /// Inactif : n'apparaît plus nulle part, les anciennes demandes gardent le code.
+  active            Boolean  @default(true)
+  /// Proposé dans le composeur ET comme filtre du fil. Faux (logement, emploi) :
+  /// le composeur renvoie vers Services (`USE_SERVICES`).
+  requestable       Boolean  @default(true)
+  /// Proposé au profil (« Je peux aider pour… », onboarding O04).
+  profileSelectable Boolean  @default(true) @map("profile_selectable")
+  /// Types de DEMANDE que ce type de profil permet d'aider (« Vous pouvez aider »).
+  matches           String[]
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("help_types")
+}
 
 enum HelpStatus {
   OPEN
@@ -40,7 +54,7 @@ model HelpRequest {
 
   authorUserId String     @map("author_user_id") @db.Uuid
   kind         HelpKind
-  type         HelpType
+  type         String
   title        String
   body         String
   cityId       String     @map("city_id") @db.Uuid

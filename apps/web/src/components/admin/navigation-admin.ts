@@ -107,6 +107,7 @@ export const NAVIGATION_ADMIN: readonly GroupeNavigation[] = [
     titre: 'Configuration',
     entrees: [
       { href: '/admin/referentiels', libelle: 'Référentiels', description: 'Pays, villes, métiers, langues', scope: 'content', icone: ICONES.carte, compteur: 'villesAActiver' },
+      { href: '/admin/types-entraide', libelle: 'Types d’entraide', description: 'Les types proposés dans le fil, le composeur et le profil', scope: 'content', icone: ICONES.etapes },
       { href: '/admin/reglages', libelle: 'Réglages', description: 'Paramètres, fonctions activables, équipe, rôles et journal d’audit', scope: 'dashboard', icone: ICONES.reglages },
     ],
   },

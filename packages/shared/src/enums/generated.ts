@@ -1,7 +1,7 @@
 // GÉNÉRÉ depuis packages/db/prisma/schema/*.prisma — ne pas modifier à la main.
 // Régénérer : pnpm --filter @app/shared generate
 //
-// 97 enums, 16 fichiers de schéma.
+// 96 enums, 16 fichiers de schéma.
 
 /** Module 13-moderation. */
 export const AiVerdict = [
@@ -299,19 +299,6 @@ export const HelpStatus = [
   'ARCHIVED',
 ] as const;
 export type HelpStatus = (typeof HelpStatus)[number];
-
-/** Module 01-identity. */
-export const HelpType = [
-  'PAPERWORK',
-  'HOUSING',
-  'JOB',
-  'WELCOME',
-  'SERVICE',
-  'RIDE',
-  'MATERIAL',
-  'OTHER',
-] as const;
-export type HelpType = (typeof HelpType)[number];
 
 /** Module 10-services. */
 export const HousingKind = [
@@ -934,7 +921,6 @@ export const ALL_ENUMS = {
   GuideVoteValue,
   HelpKind,
   HelpStatus,
-  HelpType,
   HousingKind,
   HousingStatus,
   JobKind,

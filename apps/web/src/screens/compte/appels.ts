@@ -31,7 +31,6 @@ import {
   type Phase,
   type PublicProfileResponse,
   type SanctionType,
-  HELP_TYPE_LABELS,
 } from '@app/shared';
 import { ApiError, fetchMe, hasAccessToken, memberApi, resumeSession } from '@/lib/api/index';
 import { lireReglagesNotification } from '@/lib/preferences-notification';
@@ -112,6 +111,7 @@ const sansArobase = (pseudo: string): string =>
   pseudo.startsWith('@') ? pseudo.slice(1) : pseudo;
 import { fondAvatar } from '@/lib/avatar';
 import { urlMedia } from '@/lib/api/base';
+import { chargerTypesEntraide, libelleType } from '@/lib/types-entraide';
 import { photoFondFor } from '@/screens/a14/data';
 import type {
   Bandeau,
@@ -207,7 +207,6 @@ const OCCUPATIONS_FR: Record<OccupationStatus, string> = {
  * types, depuis que les deux énumérations n'en font plus qu'une. Deux tables
  * disant le même vocabulaire finiraient par se contredire.
  */
-const AIDES_FR = HELP_TYPE_LABELS;
 
 
 /** Les trois sanctions, dans les mots de `T2 §sanction.*` (13 §4.2). */
@@ -413,6 +412,7 @@ function bandeauDe(me: MeResponse, demandes: number): Bandeau {
  * aller-retour de plus pour une donnée que le serveur a déjà en main.
  */
 export async function chargerK01(): Promise<K01Lecture> {
+  await chargerTypesEntraide();
   const me = await fetchMe();
   const [profil, demandes] = await Promise.all([
     memberApi.get(`/users/${encodeURIComponent(me.user.handle)}`, publicProfileResponseSchema),
@@ -451,7 +451,7 @@ export async function chargerK01(): Promise<K01Lecture> {
       phase: PHASES_FR[me.user.phase],
       competences: enumeration(profil.skills.map((s) => s.nameFr)),
       langues: enumeration(profil.languages.map((l) => l.nameFr)),
-      aides: enumeration((me.profile?.helpTypes ?? []).map((h) => AIDES_FR[h])),
+      aides: enumeration((me.profile?.helpTypes ?? []).map((h) => libelleType(h))),
     },
   };
 }
@@ -546,6 +546,7 @@ export async function chargerK02(
   onglet: MemberContentType = 'GUIDE',
   onChoisir: (cle: MemberContentType) => void = () => undefined,
 ): Promise<K02Data> {
+  await chargerTypesEntraide();
   /**
    * LA SESSION D'ABORD, AVANT LES NEUF APPELS.
    *
@@ -826,7 +827,7 @@ function vueMembre(
     depuis: String(new Date(m.memberSince).getFullYear()),
     // Vide et non « — » : le téléphone ne dessine la bio que si elle existe.
     bio: m.bio ?? '',
-    aides: enumeration(m.helpTypes.map((h) => AIDES_FR[h])),
+    aides: enumeration(m.helpTypes.map((h) => libelleType(h))),
     entraides: m.stats?.helpValidatedCount ?? 0,
     /**
      * LES TROIS AUTRES COMPTEURS DE `stats`, que personne ne lisait. Le profil

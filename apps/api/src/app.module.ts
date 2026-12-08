@@ -82,6 +82,8 @@ import { AdminJourneysController } from './modules/admin/admin-journeys.controll
 import { AdminJourneysService } from './modules/admin/admin-journeys.service';
 import { AdminGuidesController } from './modules/admin/admin-guides.controller';
 import { AdminGuidesService } from './modules/admin/admin-guides.service';
+import { AdminHelpTypesController } from './modules/admin/admin-help-types.controller';
+import { AdminHelpTypesService } from './modules/admin/admin-help-types.service';
 import { AdminMemberController } from './modules/admin/admin-member.controller';
 import { AdminMemberActionsService } from './modules/admin/admin-member-actions.service';
 import { AdminContentsController } from './modules/admin/admin-contents.controller';
@@ -170,7 +172,7 @@ import {
   ],
   controllers: [HealthController, PlacesController, RefSuggestionsController, BookmarksController, AuthController, UsersController, AccountController, KycController, BlocksController, ConsentsController, HelpController, GuidesController, CommunitiesController, EventsController, CitiesController, /* Logement mis en pause (2026-12-02) : HousingController, */ JobsController, ServicesCountsController, ProsController, ModerationController,
     // Module 15 — l'équipe. Trois contrôleurs sous `/v1/admin`, derrière `StaffGuard`.
-    StaffAuthController, AdminController, AdminModerationController, AdminContentController, PublicContentController, AdminMemberController, AdminContentsController, PublicLandingController, AdminJourneysController, AdminGuidesController,
+    StaffAuthController, AdminController, AdminModerationController, AdminContentController, PublicContentController, AdminMemberController, AdminContentsController, PublicLandingController, AdminJourneysController, AdminGuidesController, AdminHelpTypesController,
     // Module 02 — les référentiels, tenus par CONTENT_ADMIN (§4.2).
     ReferentialsController,
     SearchController, SearchAdminController, NotificationsController, NotificationSettingsController,
@@ -240,6 +242,7 @@ import {
     PublicLandingService,
     AdminJourneysService,
     AdminGuidesService,
+    AdminHelpTypesService,
     ReferentialsService,
     SearchService,
     NotificationsService,
