@@ -114,6 +114,23 @@ describe('messagerie : temps réel, « Vu » et demandes ignorées (08 §5.2, §
     expect(poussees).toHaveLength(0);
   });
 
+  it('une conversation SANS message, relue, ne pousse rien (sinon l’écran relit en boucle)', async () => {
+    // Défaut mesuré : sans message, la « lecture » avançait jusqu'à l'horloge à chaque appel et poussait
+    // `conversation.updated` au lecteur, dont l'écran relisait aussitôt — 294 requêtes en 30 s, puis le 429.
+    const a = await member();
+    const b = await member();
+    const opened = await messaging.openDirect({ userId: a.id, level: 'L1' }, { toHandle: b.handle, firstMessage: 'Bonjour' });
+    await messaging.acceptDirect(b.id, opened.conversationId);
+    await prisma.message.deleteMany({ where: { conversationId: opened.conversationId } });
+    await laisser();
+    poussees.length = 0;
+
+    await messaging.listMessages(b.id, opened.conversationId, { limit: 20 });
+    await messaging.listMessages(b.id, opened.conversationId, { limit: 20 });
+    await laisser();
+    expect(poussees).toHaveLength(0);
+  });
+
   it('accepter prévient l’initiateur (conversation.updated + message.read)', async () => {
     const a = await member();
     const b = await member();

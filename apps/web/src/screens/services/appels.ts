@@ -1056,53 +1056,38 @@ export async function chargerS08(): Promise<S08Charge> {
  * réponse.
  */
 export async function chargerS09(): Promise<S09Charge> {
-  const [commun, logement, emploi] = await Promise.all([
+  /**
+   * LOGEMENT EN PAUSE (2026-12-02) : `GET /housing` répond `404` tant que `HousingController` est
+   * désactivé côté API. L'appeler faisait échouer toute la page « Mes annonces » (un `Promise.all`
+   * rejeté en entier) et comptait une requête perdue dans le quota. On ne lit donc que les offres
+   * d'emploi ; la ligne « logement » vaut zéro. À rétablir avec le contrôleur.
+   */
+  const [commun, emploi] = await Promise.all([
     moiEtQuotas(),
-    memberApi.get('/housing?scope=mine&limit=20', housingListResponseSchema),
     memberApi.get('/jobs?scope=mine&limit=20', jobsListResponseSchema),
   ]);
 
   return {
     ...commun,
     mesAnnonces: {
-      logement: logement.meta.total,
+      logement: 0,
       /**
        * Compté sur `items`, faute de `total` — et c'est honnête à une borne près :
        * au-delà de vingt offres le compte serait celui de la page. Un membre n'en a
        * pas vingt ; la limite est dite ici plutôt que cachée, et l'écart est remonté.
        */
       emploi: emploi.items.length,
-      liste: [...logement.items.map(ligneAnnonce), ...emploi.items.map(ligneOffre)],
+      liste: emploi.items.map(ligneOffre),
     },
   };
 }
 
-/**
- * L'état d'une annonce, en cinq booléens EXCLUSIFS.
- *
- * `reviewState` passe AVANT `status`, et l'ordre porte du sens : une annonce en
- * vérification est `ACTIVE` en base (§2.2, tranche 0,4–0,7 : « publiée avec dossier
- * priorité 2 »), et l'afficher « Active » cacherait au membre qu'elle est relue.
- *
- * `reviewState` est RÉSERVÉ À L'AUTEUR — il vaut `null` pour les autres lecteurs —
- * et cet écran est le seul du module où il n'est jamais nul.
+/*
+ * LOGEMENT EN PAUSE (2026-12-02) : `ligneAnnonce` (une annonce de logement de l'auteur, avec ses cinq états
+ * exclusifs — `reviewState` AVANT `status`, car une annonce en vérification est `ACTIVE` en base) et
+ * `sousTitreAnnonce` ont été retirées avec l'appel à `GET /housing?scope=mine`. Elles se récupèrent dans l'historique
+ * git (`git log -S ligneAnnonce -- apps/web/src/screens/services/appels.ts`) quand le contrôleur revient.
  */
-function ligneAnnonce(a: HousingCardView): LigneAnnonce {
-  const enRevue = a.reviewState === 'UNDER_REVIEW';
-  return {
-    id: a.id,
-    genre: 'logement',
-    href: `/services/logement/${a.id}`,
-    hrefModifier: `/services/logement/nouveau?modifier=${a.id}`,
-    enVerification: enRevue,
-    active: !enRevue && a.status === 'ACTIVE',
-    enPause: !enRevue && a.status === 'PAUSED',
-    trouvee: !enRevue && a.status === 'TAKEN',
-    expiree: !enRevue && (a.status === 'EXPIRED' || a.status === 'REMOVED'),
-    titre: a.title,
-    sousTitre: sousTitreAnnonce(a, enRevue),
-  };
-}
 
 /** Une offre d'emploi de l'auteur : active, ou expirée (une offre ne se met pas en pause). */
 function ligneOffre(o: JobCardView): LigneAnnonce {
@@ -1120,16 +1105,6 @@ function ligneOffre(o: JobCardView): LigneAnnonce {
     titre: o.title,
     sousTitre: active ? `expire ${dansCombien(o.expiresAt)}` : `Expirée le ${jourMoisEcrit(o.expiresAt)}`,
   };
-}
-
-function sousTitreAnnonce(a: HousingCardView, enRevue: boolean): string {
-  if (enRevue) return `Envoyée ${depuisQuand(a.createdAt)}`;
-  if (a.status === 'TAKEN') return `Clôturée le ${jourMoisEcrit(a.expiresAt)}`;
-  if (a.status === 'EXPIRED' || a.status === 'REMOVED') {
-    return `Expirée le ${jourMoisEcrit(a.expiresAt)}`;
-  }
-  if (a.status === 'PAUSED') return 'Reprendre quand vous voulez';
-  return `expire ${dansCombien(a.expiresAt)}`;
 }
 
 // ─── S10 · /services/alertes ─────────────────────────────────────────────────

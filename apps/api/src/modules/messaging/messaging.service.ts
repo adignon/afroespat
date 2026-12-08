@@ -394,9 +394,21 @@ export class MessagingService {
 
     const pending = await this.pendingState(conversationId, userId);
     const iAmPendingRecipient = pending.pending && pending.initiatorUserId !== userId;
-    if (!iAmPendingRecipient) {
-      const last = page.items.at(0);
-      const readAt = last?.sentAt ?? new Date();
+    /**
+     * UNE CONVERSATION SANS MESSAGE N'A RIEN À LIRE.
+     *
+     * Défaut mesuré (2026-12-08) : sans message, `readAt` valait « MAINTENANT » (`?? new Date()`), donc
+     * `lastReadAt < readAt` était vrai à CHAQUE appel — le serveur réécrivait la lecture et poussait
+     * `conversation.updated` au membre, dont l'écran relisait aussitôt, et ainsi de suite : jusqu'à 294
+     * requêtes en 30 s sur `/messages`, puis le `429` de la limite de 120 par minute, que le membre lisait
+     * comme « Une erreur est survenue » sur toutes les pages suivantes. Le fil ne s'ouvrait pourtant que
+     * sur une conversation vide (demande acceptée sans message, messages supprimés).
+     *
+     * La lecture n'avance donc que jusqu'au dernier message de la page, jamais jusqu'à l'horloge.
+     */
+    const last = page.items.at(0);
+    if (!iAmPendingRecipient && last !== undefined) {
+      const readAt = last.sentAt;
       if (member.lastReadAt === null || member.lastReadAt < readAt) {
         await this.prisma.conversationMember.update({
           where: { conversationId_userId: { conversationId, userId } },

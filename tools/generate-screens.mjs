@@ -52,6 +52,7 @@ import { ADAPTATIONS_EVENEMENT_MOBILE, AJOUTS_EVENEMENT_MOBILE } from './adaptat
 import { ADAPTATIONS_RESEAU_MOBILE } from './adaptations/reseau-mobile-champs.mjs';
 import { ADAPTATIONS_AIDER_MOBILE } from './adaptations/aider-mobile-tri.mjs';
 import { ADAPTATIONS_O02_MOBILE } from './adaptations/o02-mobile-parite.mjs';
+import { ADAPTATIONS_LOGEMENT_EN_PAUSE } from './adaptations/logement-en-pause.mjs';
 import { ADAPTATIONS_DONNEES_VIVES, AJOUTS_DONNEES_VIVES } from './adaptations/donnees-vives.mjs';
 import { ADAPTATIONS_COMPTE_SUPPRESSION, AJOUTS_COMPTE_SUPPRESSION } from './adaptations/compte-suppression-vivante.mjs';
 import {
@@ -899,7 +900,11 @@ const CONSENT_CHECKBOX = {
     const m = pattern.exec(jsx);
     if (m === null) return { jsx, applied: false };
 
-    const inner = m[2].replace('stroke="#fff"', 'stroke={consentCheck}');
+    // La maquette mobile dessine la case VIDE (aucune coche) ; sans coche dessinée, le membre
+    // ne voit jamais l'état « accepté ». On la fournit, comme le fait la maquette bureau.
+    const coche =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round"><path d="m5 12 4.5 4.5L19 7" /></svg>';
+    const inner = (m[2].includes('<svg') ? m[2] : coche).replace('stroke="#fff"', 'stroke={consentCheck}');
 
     /**
      * Le style est recomposé par MORCEAUX joints d'une virgule, et non concaténé.
@@ -18377,6 +18382,8 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_AIDER_MOBILE,
     // O02 mobile : retour, phrase, drapeau, flèche et « Passer cette étape » (tools/adaptations/o02-mobile-parite.mjs).
     ...ADAPTATIONS_O02_MOBILE,
+    // Logement en pause : retire « Annonces logement » et « Mes alertes » du panneau Services (tools/adaptations/logement-en-pause.mjs).
+    ...ADAPTATIONS_LOGEMENT_EN_PAUSE,
     // W7 : interrupteur à vraie piste, panneau de choix ancré (tools/adaptations/interrupteur-vivant.mjs).
     ...ADAPTATIONS_INTERRUPTEUR_VIVANT,
   ]) {

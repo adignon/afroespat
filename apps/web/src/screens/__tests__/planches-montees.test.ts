@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -34,10 +34,26 @@ import { describe, expect, it } from 'vitest';
 const SRC = resolve(__dirname, '..', '..');
 
 /** Planches générées volontairement non montées — chaque entrée dit POURQUOI. */
+const PAUSE_LOGEMENT = 'logement en pause depuis le 2026-12-02 : la page redirige vers l’emploi, la planche revient avec le contrôleur';
 const LISTE_BLANCHE: Readonly<Record<string, string>> = {
-  // (vide) — au lot « feuilles dessinées », les quinze planches mortes ont été soit montées
+  // Au lot « feuilles dessinées », les quinze planches mortes ont été soit montées
   // (J03, J04, J01M, J05, J07, J08, X04 dans FenetreNiveau), soit retirées du générateur (D01
   // « Totp » et « Enrolement », remplacés par ConnexionEquipe avec son QR code).
+  //
+  // PUIS, le 2026-12-02 : la location d'appartement est mise en pause. Ces planches ne sont plus
+  // montées ; elles restent générées pour que la rubrique revienne sans refaire le transcodage.
+  // À VIDER quand le logement revient (S10 « Mes alertes » dépend du même contrôleur).
+  'screens/s01/desktop.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s01/mobile.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s02/desktop.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s02/mobile.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s02contact/desktopcontact.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s02contact/mobilecontact.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s02verification/mobileverification.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s03/desktop.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s03/mobile.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s10/desktop.generated.tsx': PAUSE_LOGEMENT,
+  'screens/s10/mobile.generated.tsx': PAUSE_LOGEMENT,
 };
 
 function fichiers(dossier: string, sortie: string[] = []): string[] {
@@ -84,7 +100,8 @@ function atteints(): Set<string> {
 
 const GENERES = fichiers(SRC)
   .filter((f) => f.endsWith('.generated.tsx'))
-  .map((f) => relative(SRC, f));
+  // Séparateurs `/` partout : la liste blanche s'écrit une fois, et vaut sous Windows comme sous Linux.
+  .map((f) => relative(SRC, f).split(sep).join('/'));
 
 describe('les planches générées sont toutes montées', () => {
   const montes = atteints();
@@ -112,6 +129,7 @@ describe('les planches générées sont toutes montées', () => {
   });
 
   it('la liste blanche reste courte', () => {
-    expect(Object.keys(LISTE_BLANCHE).length).toBeLessThanOrEqual(5);
+    // 5 à l'origine ; +11 pour la pause du logement (2026-12-02), à retirer avec elle.
+    expect(Object.keys(LISTE_BLANCHE).length).toBeLessThanOrEqual(16);
   });
 });

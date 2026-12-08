@@ -151,7 +151,8 @@ describe('X01 — la colonne de filtres', () => {
     const filtres = filtresDe(GROUPES, 'simple', null);
     const sansTout = filtres.slice(1).map((f) => f.libelle);
     expect(sansTout.indexOf('Guides')).toBeLessThan(sansTout.indexOf('Sujets'));
-    expect(sansTout).toHaveLength(9);
+    // Huit types : « Logement » est retiré avec la pause du logement (2026-12-02, `lib/recherche/types.ts`).
+    expect(sansTout).toHaveLength(8);
   });
 
   it('les mots sont ceux de la planche, pas ceux du serveur', () => {
@@ -228,7 +229,7 @@ describe('X01 — la colonne de filtres', () => {
    */
   it('sans réponse du serveur, la colonne existe mais ne mène nulle part', () => {
     const filtres = filtresDe(null, 's', null);
-    expect(filtres).toHaveLength(10);
+    expect(filtres).toHaveLength(9);
     expect(filtres[0]?.libelle).toBe('Tout');
     expect(filtres.every((f) => f.compte === 0)).toBe(true);
     /** Aucun `&type=` : un filtre sans compte mènerait à une page vide. */

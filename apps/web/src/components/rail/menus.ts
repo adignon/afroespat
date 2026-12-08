@@ -123,7 +123,7 @@ export const MENUS_RAIL: Readonly<Record<string, MenuRubrique>> = {
       { libelle: 'Bourses et emploi', href: '/services/emploi', trace: T.mallette },
       { libelle: 'Annuaire professionnel', href: '/services/annuaire', trace: T.outils },
       { libelle: 'Mes annonces', href: '/services/mes-annonces', trace: T.liste },
-      { libelle: 'Mes alertes', href: '/services/alertes', trace: T.cloche },
+      // Alertes mises en pause avec le logement (2026-12-02) : { libelle: 'Mes alertes', href: '/services/alertes', trace: T.cloche },
       { libelle: 'Ma fiche pro', href: '/services/annuaire/ma-fiche', trace: T.fiche },
     ],
   },

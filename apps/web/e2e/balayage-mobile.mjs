@@ -103,7 +103,9 @@ async function monterMembre(nom, parrain = false) {
     'otp/request',
   );
   const ses = await json(
-    await ctx.post(`${API}/auth/otp/verify`, { data: { challengeId: dem.challengeId, code: CODE } }),
+    await ctx.post(`${API}/auth/otp/verify`, {
+      data: { challengeId: dem.challengeId, code: CODE },
+    }),
     'otp/verify',
   );
   let jeton = ses.accessToken;
@@ -141,7 +143,10 @@ async function monterMembre(nom, parrain = false) {
     'PATCH /me/profile',
   );
   // L1 : KYC « fake » + webhook signé.
-  const kyc = await json(await ctx.post(`${API}/me/kyc/session`, { headers: auth(), data: {} }), 'kyc');
+  const kyc = await json(
+    await ctx.post(`${API}/me/kyc/session`, { headers: auth(), data: {} }),
+    'kyc',
+  );
   const corps = JSON.stringify({ sessionId: kyc.sessionId, status: 'APPROVED', isAdult: true });
   await json(
     await ctx.post(`${API}/webhooks/didit`, {
@@ -153,7 +158,8 @@ async function monterMembre(nom, parrain = false) {
     }),
     'webhook',
   );
-  jeton = (await json(await ctx.post(`${API}/auth/refresh`, { data: {} }), 'refresh L1')).accessToken;
+  jeton = (await json(await ctx.post(`${API}/auth/refresh`, { data: {} }), 'refresh L1'))
+    .accessToken;
   // L2 : un numéro français vérifié.
   const fr = `+3361${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
   const dep = await json(
@@ -170,7 +176,8 @@ async function monterMembre(nom, parrain = false) {
     }),
     'phones/verify',
   );
-  jeton = (await json(await ctx.post(`${API}/auth/refresh`, { data: {} }), 'refresh L2')).accessToken;
+  jeton = (await json(await ctx.post(`${API}/auth/refresh`, { data: {} }), 'refresh L2'))
+    .accessToken;
   const cookie = (await ctx.storageState()).cookies.filter((c) => c.name === 'dp_refresh').at(-1);
   return { ctx, handle, nom, ville, villes, auth, cookie, id: ses.user.id };
 }
@@ -185,7 +192,9 @@ async function membreMinimal(nom) {
     'otp/request',
   );
   const ses = await json(
-    await ctx.post(`${API}/auth/otp/verify`, { data: { challengeId: dem.challengeId, code: CODE } }),
+    await ctx.post(`${API}/auth/otp/verify`, {
+      data: { challengeId: dem.challengeId, code: CODE },
+    }),
     'otp/verify',
   );
   const handle = `m-${ses.user.id.replace(/-/g, '').slice(-12)}`;
@@ -233,7 +242,10 @@ async function semer(a, b) {
     const p = await json(
       await b.ctx.post(`${API}/posts`, {
         headers: b.auth(),
-        data: { type: 'QUESTION', body: `Comment ouvrir un compte bancaire sans justificatif ? ${MARQUE}` },
+        data: {
+          type: 'QUESTION',
+          body: `Comment ouvrir un compte bancaire sans justificatif ? ${MARQUE}`,
+        },
       }),
       'POST /posts',
     );
@@ -352,7 +364,9 @@ async function semer(a, b) {
     return o.id;
   });
   await essai('parcours', async () => {
-    const t = (await json(await a.ctx.get(`${API}/journey-templates`, { headers: a.auth() }), 'modèles')).items;
+    const t = (
+      await json(await a.ctx.get(`${API}/journey-templates`, { headers: a.auth() }), 'modèles')
+    ).items;
     const modele = t.find((x) => x.code === 'FAMILY') ?? t[0];
     const j = await json(
       await a.ctx.post(`${API}/journeys`, { headers: a.auth(), data: { templateId: modele.id } }),
@@ -364,7 +378,10 @@ async function semer(a, b) {
     await json(
       await b.ctx.put(`${API}/me/mentor-profile`, {
         headers: b.auth(),
-        data: { bio: 'Installé depuis longtemps, je peux guider vos premières démarches.', maxMentees: 3 },
+        data: {
+          bio: 'Installé depuis longtemps, je peux guider vos premières démarches.',
+          maxMentees: 3,
+        },
       }),
       'PUT mentor-profile',
     );
@@ -391,9 +408,12 @@ async function semer(a, b) {
     if (id) {
       const t = await b.ctx.post(`${API}/communities/${id}/topics`, {
         headers: b.auth(),
-        data: { title: 'Bienvenue dans le réseau', body: 'Présentez-vous en quelques mots, nous sommes là.' },
+        data: {
+          title: 'Bienvenue dans le réseau',
+          body: 'Présentez-vous en quelques mots, nous sommes là.',
+        },
       });
-      if (t.ok()) ids.sujet = ((await t.json()).id ?? (await t.json()).topic?.id);
+      if (t.ok()) ids.sujet = (await t.json()).id ?? (await t.json()).topic?.id;
     }
     return slug;
   });
@@ -413,7 +433,7 @@ function pages(dir, out = []) {
 
 /** `(app)/guides/[slug]/page.tsx` → `/guides/[slug]` ; les groupes `(x)` et `@x` disparaissent. */
 function routeDe(fichier) {
-  const segs = relative(APP, dirname(fichier)).split('/');
+  const segs = relative(APP, dirname(fichier)).split(/[\\/]/);
   const gardes = segs.filter((s) => !/^\(.*\)$/.test(s) && !s.startsWith('@'));
   return { route: '/' + gardes.join('/'), groupe: segs[0] };
 }
@@ -483,8 +503,14 @@ function mesurer(L) {
   };
   const decrire = (el) => {
     const id = el.id ? `#${el.id}` : '';
-    const cl = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
-    const txt = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    const cl =
+      typeof el.className === 'string'
+        ? el.className.trim().split(/\s+/).slice(0, 2).join('.')
+        : '';
+    const txt = (el.getAttribute('aria-label') || el.textContent || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 40);
     const cadre = el.closest('[data-screen-label]')?.getAttribute('data-screen-label') ?? '';
     return `${el.tagName.toLowerCase()}${id}${cl ? '.' + cl : ''} «${txt}»${cadre ? ' [' + cadre + ']' : ''}`;
   };
@@ -541,11 +567,16 @@ function mesurer(L) {
         continue;
       }
       vus.add(el);
-      if (out.larges.length < 12) out.larges.push(`${decrire(el)} droite=${Math.round(r.right)} gauche=${Math.round(r.left)}`);
+      if (out.larges.length < 12)
+        out.larges.push(
+          `${decrire(el)} droite=${Math.round(r.right)} gauche=${Math.round(r.left)}`,
+        );
     }
   }
 
-  const cibles = document.querySelectorAll('button, a[href], [role="button"], input, select, textarea, [role="tab"]');
+  const cibles = document.querySelectorAll(
+    'button, a[href], [role="button"], input, select, textarea, [role="tab"]',
+  );
   for (const el of cibles) {
     if (!visible(el)) continue;
     const g = rogne(el);
@@ -555,7 +586,9 @@ function mesurer(L) {
     const dehors = g.brutLeft < -1 || g.brutRight > L + 1;
     const rogneeAu = g.largeur > 0 && (g.right - g.left) / g.largeur < 0.9;
     if (dehors || rogneeAu) {
-      out.coupes.push(`${decrire(el)} x=[${Math.round(g.brutLeft)};${Math.round(g.brutRight)}] visible=[${Math.round(g.left)};${Math.round(g.right)}]`);
+      out.coupes.push(
+        `${decrire(el)} x=[${Math.round(g.brutLeft)};${Math.round(g.brutRight)}] visible=[${Math.round(g.left)};${Math.round(g.right)}]`,
+      );
     }
   }
 
@@ -564,13 +597,17 @@ function mesurer(L) {
     if (!visible(p)) continue;
     const r = p.getBoundingClientRect();
     if (r.left < -1 || r.right > L + 1 || r.top < -1 || r.bottom > window.innerHeight + 1) {
-      out.coupes.push(`PANNEAU ${decrire(p)} x=[${Math.round(r.left)};${Math.round(r.right)}] y=[${Math.round(r.top)};${Math.round(r.bottom)}]`);
+      out.coupes.push(
+        `PANNEAU ${decrire(p)} x=[${Math.round(r.left)};${Math.round(r.right)}] y=[${Math.round(r.top)};${Math.round(r.bottom)}]`,
+      );
     }
   }
 
   for (const el of document.querySelectorAll('body *')) {
     if (!el.childNodes.length) continue;
-    const aTexte = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 0);
+    const aTexte = [...el.childNodes].some(
+      (n) => n.nodeType === 3 && n.textContent.trim().length > 0,
+    );
     if (!aTexte || !visible(el)) continue;
     const s = getComputedStyle(el);
     const coupe = s.overflowX === 'hidden' || s.overflowX === 'clip';
@@ -599,7 +636,13 @@ async function main() {
 
   let fichiers = pages(APP)
     .map(routeDe)
-    .filter((r) => r.groupe === '(app)' || (ARGS.admin && r.groupe === '(admin)') || (!ARGS['sans-onboarding'] && r.groupe === '(onboarding)') || r.route === '/')
+    .filter(
+      (r) =>
+        r.groupe === '(app)' ||
+        (ARGS.admin && r.groupe === '(admin)') ||
+        (!ARGS['sans-onboarding'] && r.groupe === '(onboarding)') ||
+        r.route === '/',
+    )
     .map((r) => r.route)
     .filter((r) => !r.includes('(.)'))
     // les fenêtres interceptées (@fenetre) doublent /stories/* : déjà couvertes
@@ -630,24 +673,43 @@ async function main() {
   let erreurs = 0;
   const lignes = [];
   for (const modele of fichiers) {
-    if (ARGS.seulement && !String(ARGS.seulement).split(',').some((x) => modele.includes(x))) continue;
+    if (
+      ARGS.seulement &&
+      !String(ARGS.seulement)
+        .split(',')
+        .some((x) => modele.includes(x))
+    )
+      continue;
     const url = resoudre(modele, ids, a, b);
-    const page = modele.startsWith('/bienvenue') || modele.startsWith('/connexion') || modele.startsWith('/p/') ? pageB : pageA;
+    const page =
+      modele.startsWith('/bienvenue') || modele.startsWith('/connexion') || modele.startsWith('/p/')
+        ? pageB
+        : pageA;
     const rapporter = async (etiquette, nomCapture) => {
       const m = await page.evaluate(mesurer, LARGEUR);
       const sansEllipse = m.tronques.filter((t) => !t.ellipse);
       const avecEllipse = m.tronques.filter((t) => t.ellipse);
-      const echec = m.debordement || m.coupes.length > 0 || sansEllipse.length > 0 || (ARGS['strict-textes'] && avecEllipse.length > 0);
+      const echec =
+        m.debordement ||
+        m.coupes.length > 0 ||
+        sansEllipse.length > 0 ||
+        (ARGS['strict-textes'] && avecEllipse.length > 0);
       if (echec) erreurs += 1;
       lignes.push({ url: etiquette, modele, m, sansEllipse, avecEllipse, echec });
       const fin = new URL(page.url()).pathname;
-      console.log(`${echec ? 'ECHEC' : 'ok   '} ${etiquette}${fin !== url.split('?')[0] && !etiquette.includes('[feuille') ? ' → ' + fin : ''}  scrollWidth=${m.scrollWidth}/${m.L}${m.coupes.length ? ' coupés=' + m.coupes.length : ''}${sansEllipse.length ? ' rognés=' + sansEllipse.length : ''}${avecEllipse.length ? ' ellipses=' + avecEllipse.length : ''}`);
+      console.log(
+        `${echec ? 'ECHEC' : 'ok   '} ${etiquette}${fin !== url.split('?')[0] && !etiquette.includes('[feuille') ? ' → ' + fin : ''}  scrollWidth=${m.scrollWidth}/${m.L}${m.coupes.length ? ' coupés=' + m.coupes.length : ''}${sansEllipse.length ? ' rognés=' + sansEllipse.length : ''}${avecEllipse.length ? ' ellipses=' + avecEllipse.length : ''}`,
+      );
       for (const l of m.larges) console.log(`      large   ${l}`);
       for (const c of m.coupes.slice(0, 8)) console.log(`      coupé   ${c}`);
       for (const t of sansEllipse.slice(0, 6)) console.log(`      rogné   ${t.d} ${t.dims}`);
-      if (ARGS['strict-textes'] || ARGS.verbeux) for (const t of avecEllipse.slice(0, 6)) console.log(`      ellipse ${t.d} ${t.dims}`);
+      if (ARGS['strict-textes'] || ARGS.verbeux)
+        for (const t of avecEllipse.slice(0, 6)) console.log(`      ellipse ${t.d} ${t.dims}`);
       if (ARGS.captures) {
-        await page.screenshot({ path: join(String(ARGS.captures), `${nomCapture}.png`), fullPage: !etiquette.includes('[feuille') });
+        await page.screenshot({
+          path: join(String(ARGS.captures), `${nomCapture}.png`),
+          fullPage: !etiquette.includes('[feuille'),
+        });
       }
     };
     try {
@@ -658,18 +720,34 @@ async function main() {
       // Chaque fenêtre / feuille que l'écran sait ouvrir (`data-modal-open`), l'une après l'autre.
       if (!ARGS['sans-feuilles']) {
         const cles = await page.$$eval('[data-modal-open]', (els) => [
-          ...new Set(els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('data-modal-open'))),
+          ...new Set(
+            els
+              .filter((e) => e.getBoundingClientRect().width > 0)
+              .map((e) => e.getAttribute('data-modal-open')),
+          ),
         ]);
         // Les feuilles qu'aucun `data-modal-open` ne signale : des boutons ordinaires, nommés ici.
         // LISTE BLANCHE : on ne clique jamais « tous les boutons » (Supprimer, Quitter…).
         const nommes = OUVREURS.filter(([motif]) => motif.test(modele)).flatMap(([, noms]) => noms);
-        const ouvreurs = [...cles.map((cle) => ({ cle, lieu: page.locator(`[data-modal-open="${cle}"]`) })), ...nommes.map((nom) => ({ cle: nom.source, lieu: page.getByRole('button', { name: nom }) }))];
+        const ouvreurs = [
+          ...cles.map((cle) => ({ cle, lieu: page.locator(`[data-modal-open="${cle}"]`) })),
+          ...nommes.map((nom) => ({
+            cle: nom.source,
+            lieu: page.getByRole('button', { name: nom }),
+          })),
+        ];
         for (const { cle, lieu } of ouvreurs) {
           const bouton = lieu.filter({ visible: true }).first();
-          const clique = await bouton.click({ timeout: 3_000 }).then(() => true, () => false);
+          const clique = await bouton.click({ timeout: 3_000 }).then(
+            () => true,
+            () => false,
+          );
           if (!clique) continue;
           await page.waitForTimeout(700);
-          await rapporter(`${url} [feuille ${cle}]`, `${modele.replace(/[^a-z0-9]+/gi, '_')}__${cle.replace(/[^a-z0-9]+/gi, '_')}`);
+          await rapporter(
+            `${url} [feuille ${cle}]`,
+            `${modele.replace(/[^a-z0-9]+/gi, '_')}__${cle.replace(/[^a-z0-9]+/gi, '_')}`,
+          );
           await page.keyboard.press('Escape');
           await page.waitForTimeout(300);
           // Une feuille qui ne se ferme pas à Échap : on recharge plutôt que de mesurer à travers elle.
@@ -692,7 +770,7 @@ async function main() {
 }
 
 // Importable (monterMembre, semer) par un script de capture ; lancé seul, il balaie.
-export { monterMembre, semer };
+export { monterMembre, semer, pages, routeDe, resoudre };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
     console.error(e);

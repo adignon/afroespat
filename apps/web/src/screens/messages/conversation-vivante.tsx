@@ -158,18 +158,27 @@ export function ConversationVivante({
   // ── Temps réel ───────────────────────────────────────────────────────────
   const enAttenteDeVue = useRef(false);
   const minuteurRecharge = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const derniereRelecture = useRef(0);
 
-  /** Relit, au plus une fois par rafale ; différé tant que l'onglet est masqué. */
+  /**
+   * Relit, au plus une fois par rafale ; différé tant que l'onglet est masqué.
+   *
+   * ET AU PLUS UNE FOIS PAR SECONDE : la socket est la source principale des mises à jour, mais un
+   * serveur qui pousserait un événement à chaque relecture ne doit plus pouvoir emballer l'écran
+   * (mesuré le 2026-12-08 sur une conversation vide : 294 requêtes en 30 s, puis le 429).
+   */
   const relireBientot = useCallback(() => {
     if (document.visibilityState !== 'visible') {
       enAttenteDeVue.current = true;
       return;
     }
     if (minuteurRecharge.current !== null) return;
+    const attente = Math.max(250, 1_000 - (Date.now() - derniereRelecture.current));
     minuteurRecharge.current = setTimeout(() => {
       minuteurRecharge.current = null;
+      derniereRelecture.current = Date.now();
       onRecharger();
-    }, 250);
+    }, attente);
   }, [onRecharger]);
 
   useEvenements(

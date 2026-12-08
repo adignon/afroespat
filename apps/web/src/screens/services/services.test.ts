@@ -28,7 +28,6 @@ describe('la bande d’onglets du module Services', () => {
       '/services/emploi',
       '/services/annuaire',
       '/services/mes-annonces',
-      '/services/alertes',
     ]);
   });
 
@@ -38,14 +37,12 @@ describe('la bande d’onglets du module Services', () => {
       'Emploi · 8',
       'Annuaire',
       'Mes annonces',
-      'Alertes',
     ]);
     // Un compteur que l'appel n'a pas pu lire disparaît : jamais « · 0 » par défaut.
     expect(ongletsServices('emploi', { logement: null, emploi: null }).map((o) => o.libelle)).toEqual([
       'Emploi',
       'Annuaire',
       'Mes annonces',
-      'Alertes',
     ]);
     // Zéro est un vrai total : il s'affiche.
     expect(ongletsServices('emploi', { logement: 0, emploi: 0 })[0]?.libelle).toBe('Emploi · 0');

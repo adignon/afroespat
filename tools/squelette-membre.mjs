@@ -107,7 +107,8 @@ const ENTREES_RAIL = [
   ['Accueil', '/accueil'],
   ['Parcours', '/parcours'],
   ['Entraide', '/entraide'],
-  ['Services', '/services/logement'],
+  // Logement en pause (2026-12-02) : « Services » ouvre l'emploi, première rubrique encore active.
+  ['Services', '/services/emploi'],
   ['Agenda', '/agenda'],
 ];
 
@@ -353,7 +354,8 @@ const ENTREES_BARRE_BASSE = [
   ['Accueil', '/accueil'],
   ['Parcours', '/parcours'],
   ['Entraide', '/entraide'],
-  ['Services', '/services/logement'],
+  // Logement en pause (2026-12-02) : voir `ENTREES_RAIL`.
+  ['Services', '/services/emploi'],
 ];
 
 /**

@@ -23,7 +23,8 @@ const RUBRIQUES: readonly { readonly rubrique: Rubrique; readonly libelle: strin
   { rubrique: 'emploi', libelle: 'Emploi', href: '/services/emploi' },
   { rubrique: 'annuaire', libelle: 'Annuaire', href: '/services/annuaire' },
   { rubrique: 'mes-annonces', libelle: 'Mes annonces', href: '/services/mes-annonces' },
-  { rubrique: 'alertes', libelle: 'Alertes', href: '/services/alertes' },
+  // Alertes mises en pause avec le logement (2026-12-02) : `GET /me/alerts` vit dans le contrôleur logement.
+  // { rubrique: 'alertes', libelle: 'Alertes', href: '/services/alertes' },
 ];
 
 export function ongletsServices(

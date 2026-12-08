@@ -93,7 +93,7 @@ export const ORDRE_TYPES: readonly SearchSubjectType[] = [
   'GUIDE',
   'TOPIC',
   'HELP_REQUEST',
-  'HOUSING',
+  // Logement en pause (2026-12-02) : plus d'onglet « Logement » dans la recherche — 'HOUSING',
   'JOB',
   'EVENT',
   'USER',

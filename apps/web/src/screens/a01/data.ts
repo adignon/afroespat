@@ -48,7 +48,8 @@ const RAIL_ITEMS: readonly (readonly [string, string, string])[] = [
   ['Accueil', I.home, '/accueil'],
   ['Parcours', I.path, '/parcours'],
   ['Entraide', I.heart, '/entraide'],
-  ['Services', I.serv, '/services/logement'],
+  // Logement en pause (2026-12-02) : « Services » ouvre l'emploi (voir `tools/squelette-membre.mjs`).
+  ['Services', I.serv, '/services/emploi'],
   ['Agenda', I.cal, '/agenda'],
 ];
 
@@ -554,7 +555,7 @@ const M_BOTTOM: readonly (readonly [string, string, string | undefined])[] = [
   ['Accueil', I.home, '/accueil'],
   ['Parcours', I.path, '/parcours'],
   ['Entraide', I.heart, '/entraide'],
-  ['Services', I.serv, '/services/logement'],
+  ['Services', I.serv, '/services/emploi'],
   ['Compte', I.account, '/compte'],
 ];
 

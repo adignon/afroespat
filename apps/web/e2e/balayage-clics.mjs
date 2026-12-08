@@ -77,7 +77,10 @@ const APP = join(ICI, '..', 'src', 'app');
 
 /** Liste blanche : [motif du texte/aria-label, raison]. Voir l'en-tête. */
 const BLANCHE = [
-  [/premium|mobile money|stripe|factur|paiement|abonnement|carte bancaire/i, 'paiement : hors périmètre, tout est gratuit'],
+  [
+    /premium|mobile money|stripe|factur|paiement|abonnement|carte bancaire/i,
+    'paiement : hors périmètre, tout est gratuit',
+  ],
   [/confirmer la suppression/i, 'compte : suppression non branchée côté web (décision)'],
 ];
 const EVITES = /se d[ée]connecter|d[ée]connexion/i;
@@ -91,8 +94,11 @@ function pages(dir, out = []) {
   return out;
 }
 function routeDe(fichier) {
-  const segs = relative(APP, dirname(fichier)).split('/');
-  return { route: '/' + segs.filter((s) => !/^\(.*\)$/.test(s) && !s.startsWith('@')).join('/'), groupe: segs[0] };
+  const segs = relative(APP, dirname(fichier)).split(/[\\/]/);
+  return {
+    route: '/' + segs.filter((s) => !/^\(.*\)$/.test(s) && !s.startsWith('@')).join('/'),
+    groupe: segs[0],
+  };
 }
 
 /** Même table que `balayage-mobile.mjs` pour les routes dynamiques (réduite aux essentielles). */
@@ -126,7 +132,12 @@ function marquer(max) {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     const s = getComputedStyle(el);
-    return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.01 && s.pointerEvents !== 'none';
+    return (
+      s.visibility !== 'hidden' &&
+      s.display !== 'none' &&
+      Number(s.opacity) > 0.01 &&
+      s.pointerEvents !== 'none'
+    );
   };
   const brut = [...document.querySelectorAll('body *')].filter((el) => {
     if (!visible(el)) return false;
@@ -135,17 +146,29 @@ function marquer(max) {
   });
   // On ne garde pas un conteneur `cursor:pointer` dont un descendant cliquable est déjà retenu.
   const set = new Set(brut);
-  const retenus = brut.filter((el) => ![...el.querySelectorAll('*')].some((d) => set.has(d)) || el.matches('a[href], button, [role="button"]'));
+  const retenus = brut.filter(
+    (el) =>
+      ![...el.querySelectorAll('*')].some((d) => set.has(d)) ||
+      el.matches('a[href], button, [role="button"]'),
+  );
   return retenus.slice(0, max).map((el, n) => {
     el.setAttribute('data-bc', String(n));
     const a = el.closest('a[href]');
     const href = a ? a.getAttribute('href') : null;
-    const externe = href !== null && (/^mailto:|^tel:/.test(href) || (/^https?:/.test(href) && !href.startsWith(location.origin)));
+    const externe =
+      href !== null &&
+      (/^mailto:|^tel:/.test(href) || (/^https?:/.test(href) && !href.startsWith(location.origin)));
     return {
       n,
       tag: el.tagName.toLowerCase(),
-      texte: ((el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '').trim().replace(/\s+/g, ' ')).slice(0, 50),
-      desactive: el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true' || !!el.closest('fieldset:disabled'),
+      texte: (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 50),
+      desactive:
+        el.matches(':disabled') ||
+        el.getAttribute('aria-disabled') === 'true' ||
+        !!el.closest('fieldset:disabled'),
       externe,
       href,
     };
@@ -176,17 +199,36 @@ async function main() {
   }
 
   const navigateur = await chromium.launch({ executablePath: CHROMIUM });
-  const contexte = await navigateur.newContext({ viewport: { width: LARGEUR, height: 900 }, isMobile: LARGEUR < 700, hasTouch: LARGEUR < 700 });
+  const contexte = await navigateur.newContext({
+    viewport: { width: LARGEUR, height: 900 },
+    isMobile: LARGEUR < 700,
+    hasTouch: LARGEUR < 700,
+  });
   await contexte.addCookies([a.cookie]);
   const page = await contexte.newPage();
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 
-  const bilan = { URL: 0, DOM: 0, RESEAU: 0, FICHIER: 0, INERTE: 0, DESACTIVE: 0, BLANCHE: 0, EXTERNE: 0 };
+  const bilan = {
+    URL: 0,
+    DOM: 0,
+    RESEAU: 0,
+    FICHIER: 0,
+    INERTE: 0,
+    DESACTIVE: 0,
+    BLANCHE: 0,
+    EXTERNE: 0,
+  };
   const inertes = [];
   let nbRoutes = 0;
 
   for (const modele of routes) {
-    if (ARGS.seulement && !String(ARGS.seulement).split(',').some((x) => modele.includes(x))) continue;
+    if (
+      ARGS.seulement &&
+      !String(ARGS.seulement)
+        .split(',')
+        .some((x) => modele.includes(x))
+    )
+      continue;
     const url = resoudre(modele, ids, a, b);
     if (url === null || url.includes('inconnu')) continue;
     nbRoutes += 1;
@@ -212,7 +254,8 @@ async function main() {
         let reseau = 0;
         let fichier = false;
         const surRequete = (r) => {
-          if (['fetch', 'xhr'].includes(r.resourceType()) && !/_next\/|\/health/.test(r.url())) reseau += 1;
+          if (['fetch', 'xhr'].includes(r.resourceType()) && !/_next\/|\/health/.test(r.url()))
+            reseau += 1;
         };
         const surFichier = () => {
           fichier = true;
@@ -221,7 +264,14 @@ async function main() {
         page.on('filechooser', surFichier);
         const avant = await page.evaluate(empreinte).catch(() => '');
         const urlAvant = page.url();
-        const clique = await page.locator(`[data-bc="${c.n}"]`).first().click({ timeout: 2_500, noWaitAfter: true }).then(() => true, () => false);
+        const clique = await page
+          .locator(`[data-bc="${c.n}"]`)
+          .first()
+          .click({ timeout: 2_500, noWaitAfter: true })
+          .then(
+            () => true,
+            () => false,
+          );
         await page.waitForTimeout(900);
         page.off('request', surRequete);
         page.off('filechooser', surFichier);
@@ -243,11 +293,14 @@ async function main() {
         }
       }
       bilan[verdict] += 1;
-      if (verdict === 'INERTE') inertes.push(`${url} · <${c.tag}> «${c.texte}»${c.href ? ` href=${c.href}` : ''}`);
+      if (verdict === 'INERTE')
+        inertes.push(`${url} · <${c.tag}> «${c.texte}»${c.href ? ` href=${c.href}` : ''}`);
       lignes.push(`${verdict.padEnd(9)} <${c.tag}> «${c.texte}»`);
     }
     const nbInertes = lignes.filter((l) => l.startsWith('INERTE')).length;
-    console.log(`${nbInertes ? 'INERTE' : 'ok    '} ${url} — ${cibles.length} éléments${nbInertes ? `, ${nbInertes} inerte(s)` : ''}`);
+    console.log(
+      `${nbInertes ? 'INERTE' : 'ok    '} ${url} — ${cibles.length} éléments${nbInertes ? `, ${nbInertes} inerte(s)` : ''}`,
+    );
     for (const l of lignes) if (ARGS.verbeux || l.startsWith('INERTE')) console.log(`      ${l}`);
   }
   await navigateur.close();

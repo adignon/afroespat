@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { conversationsResponseSchema, notificationsResponseSchema } from '@app/shared';
 import { hasAccessToken, memberApi, resumeSession } from '@/lib/api/member';
 import { surFinDeSession } from '@/lib/api/session';
@@ -32,7 +33,7 @@ import { diffuserCompteurs, useAutresOnglets } from '@/lib/entre-onglets';
  * ── LE RAFRAÎCHISSEMENT ────────────────────────────────────────────────────
  *
  * Voir `useCompteursBarre` plus bas : les comptes suivent le temps réel, avec le
- * polling de 15 s (§5.3) comme filet quand la socket est coupée.
+ * polling de 5 s (§5.3) comme filet quand la socket est coupée — sur `/messages` seulement.
  */
 export interface CompteursBarre {
   /** Conversations non lues — `meta.unreadTotal` de `GET /conversations`. */
@@ -102,7 +103,7 @@ async function demander(): Promise<CompteursBarre> {
  *     peut pas deviner) — au plus une relecture par rafale, d'où le délai ;
  *   · à chaque (re)connexion, tout est relu : un événement manqué pendant la
  *     coupure n'est jamais rejoué ;
- *   · socket coupée : le polling de 15 s prend le relais (`useRepliPolling`).
+ *   · socket coupée : le polling de 5 s prend le relais (`useRepliPolling`), sur `/messages` seulement.
  *
  * L'état est UN, au niveau du module, et chaque icône s'y abonne : la cloche et
  * la bulle de la même page restent cohérentes, et la barre de la page suivante
@@ -133,11 +134,20 @@ function publier(suite: CompteursBarre): void {
   });
 }
 
-/** Relit les deux comptes, au plus une fois par rafale d'événements. */
+/** Deux relectures des compteurs ne partent jamais à moins d'une seconde l'une de l'autre. */
+const RELECTURE_MIN_MS = 1_000;
+let derniereRelecture = 0;
+
+/** Relit les deux comptes, au plus une fois par rafale d'événements — et au plus une par seconde. */
 function relireBientot(): void {
   if (relecture !== null) return;
+  // Garde contre l'emballement : un serveur qui pousserait un événement à chaque relecture (mesuré le
+  // 2026-12-08 sur une conversation vide : 294 requêtes en 30 s, puis le 429) ne peut plus faire plus
+  // d'une relecture par seconde, quel que soit le rythme des événements.
+  const attente = Math.max(250, RELECTURE_MIN_MS - (Date.now() - derniereRelecture));
   relecture = setTimeout(() => {
     relecture = null;
+    derniereRelecture = Date.now();
     const aDiffuser = diffuserApresRelecture;
     diffuserApresRelecture = false;
     const version = versionDirecte;
@@ -151,7 +161,7 @@ function relireBientot(): void {
         if (aDiffuser) diffuserCompteurs(suite);
       })
       .catch(() => undefined);
-  }, 250);
+  }, attente);
 }
 
 /** Vrai quand la prochaine relecture suit un geste local (marquer lu) : on la diffuse. */
@@ -200,7 +210,16 @@ export function useCompteursBarre(): CompteursBarre {
       relireBientot();
     },
   );
-  useRepliPolling(relireBientot);
+  /**
+   * LE REPLI PAR POLLING NE TOURNE QUE SUR `/messages` (et seulement socket coupée, toutes les 5 s).
+   *
+   * Le porteur, 2026-12-08 : le WebSocket est la source principale des mises à jour ; le polling n'est
+   * qu'un filet, et ces appels (`/conversations`, `/notifications`) ne doivent partir que sur la page des
+   * messages, pas ailleurs. Ailleurs, les comptes se lisent UNE fois au premier montage, puis suivent les
+   * événements de la socket ; coupée, ils se rafraîchissent à la navigation suivante.
+   */
+  const chemin = usePathname();
+  useRepliPolling(relireBientot, chemin !== null && chemin.startsWith('/messages'));
   // Un autre onglet vient de marquer lu : on prend ses comptes tels quels.
   useAutresOnglets(publierDirect);
 

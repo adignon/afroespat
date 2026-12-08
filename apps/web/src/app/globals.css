@@ -526,3 +526,35 @@ header[data-entete-globale] {
     opacity: 0.6;
   }
 }
+
+/*
+ * ── SUR TÉLÉPHONE, UN CHAMP DE SAISIE FAIT 16 px AU MOINS ───────────────
+ *
+ * Relevé : en touchant le champ « Votre numéro de téléphone », la page zoomait puis semblait déborder
+ * sur le côté. Cause : iOS Safari agrandit la page dès qu'un champ de moins de 16 px prend le focus
+ * (les maquettes posent 13 à 15 px), et ne revient pas en arrière tout seul. Plutôt que d'interdire
+ * le zoom (`maximum-scale`, qui prive les malvoyants de l'agrandissement), on porte les champs à 16 px
+ * sur les appareils tactiles. `!important` : la taille des maquettes est en style en ligne.
+ * Les cases et boutons radio n'ont pas de texte saisi : ils sont exclus.
+ */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/*
+ * ── LE CADRE MOBILE COUPE CE QUI SORT À DROITE ──────────────────────────
+ *
+ * Relevé au navigateur (390 px) : ouvrir le panneau « Pays d'origine » (ou « Votre ville ») faisait passer la
+ * largeur de la page de 390 à 781 px, et elle y restait — la page « dézoomait » et défilait sur le côté.
+ * Cause : le panneau glisse depuis `translateX(100%)`, donc pendant 220 ms il est tout entier HORS de l'écran,
+ * à droite, et le navigateur mobile agrandit alors sa zone d'affichage pour le contenir, sans la rétrécir ensuite.
+ * `clip` (et non `hidden`) coupe l'horizontal sans créer de zone de défilement : le sticky et les bandes
+ * qui défilent à l'intérieur ne changent pas.
+ */
+[data-frame='mobile'] {
+  overflow-x: clip;
+}

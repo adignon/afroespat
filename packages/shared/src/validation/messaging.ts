@@ -38,8 +38,12 @@ export const MESSAGE_RATE_WINDOW_MS = 60_000;
 export const NEW_CONVERSATIONS_PER_DAY = 20;
 export const NEW_CONVERSATIONS_WINDOW_MS = 86_400_000;
 
-/** §5.3 : repli en polling toutes les 15 s quand le WebSocket ne tient pas. */
-export const MESSAGE_POLL_INTERVAL_MS = 15_000;
+/**
+ * §5.3 : repli en polling toutes les 5 s, SEULEMENT quand le WebSocket ne tient pas (la socket reste la
+ * source principale des mises à jour ; le polling n'est qu'un filet). Décision du porteur, 2026-12-08 —
+ * il était de 15 s.
+ */
+export const MESSAGE_POLL_INTERVAL_MS = 5_000;
 
 /** §5.3, suppression logique : ce que le fil affiche à la place du corps. */
 export const MESSAGE_DELETED_PLACEHOLDER = 'Message supprimé';
