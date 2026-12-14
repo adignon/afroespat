@@ -227,9 +227,7 @@ export const moderatorsConversationResponseSchema = z
   })
   .strict();
 
-export type ModeratorsConversationResponse = z.infer<
-  typeof moderatorsConversationResponseSchema
->;
+export type ModeratorsConversationResponse = z.infer<typeof moderatorsConversationResponseSchema>;
 
 /** `POST /conversations/:id/messages` (§7.3). */
 /**
@@ -424,6 +422,15 @@ export const conversationSchema = z
      * conversation listée pour moi, fermée, au lieu de la faire disparaître.
      */
     blockedByMe: z.boolean(),
+    /**
+     * CE À QUOI LA CONVERSATION RENVOIE, pour que le menu dise la vérité : « Voir le
+     * parcours » sur une conversation de parcours, « Voir le réseau » sur un fil de
+     * modération, « Voir le profil » seulement quand l'interlocuteur est UNE personne.
+     * Facultatifs : une réponse plus ancienne ne les porte pas, et le menu retombe alors
+     * sur le profil de l'interlocuteur.
+     */
+    journeyId: uuidSchema.nullable().optional(),
+    communitySlug: z.string().nullable().optional(),
   })
   .strict();
 

@@ -2353,6 +2353,19 @@ describe('fil d’actualité (04 §2, §4, §9)', () => {
     expect(afterBlock.newArrivals.items.map((m) => m.id)).not.toContain(blockedNewcomer.userId);
     expect(afterBlock.newArrivals.items.map((m) => m.id)).toContain(newcomer.userId);
 
+    // « Apparaître dans les nouveaux arrivants » coupé (09 §2.4) : le réglage ne se lisait que sur la fiche ville, la
+    // colonne de l'accueil gardait le membre. Il en disparaît maintenant aussi.
+    await prisma.userProfile.upsert({
+      where: { userId: newcomer.userId },
+      update: { showAsNewcomer: false },
+      create: { userId: newcomer.userId, occupationStatus: 'OTHER', availableToHelp: false, showAsNewcomer: false },
+    });
+    feed.resetSidebarCache();
+    const afterOptOut = (await feed.sidebar(reader)) as {
+      newArrivals: { items: { id: string }[] };
+    };
+    expect(afterOptOut.newArrivals.items.map((m) => m.id)).not.toContain(newcomer.userId);
+
     /**
      * ╔══════════════════════════════════════════════════════════════════════════╗
      * ║ UN L0 PEUT SALUER — ÉCART ASSUMÉ AVEC §2.7 ET 08 §5.2                   ║

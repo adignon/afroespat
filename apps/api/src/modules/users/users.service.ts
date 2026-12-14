@@ -23,6 +23,7 @@ import { AuditService } from '../../common/audit.service';
 import { CryptoService } from '../../common/crypto.service';
 import { OutboxService } from '../../common/outbox.service';
 import { PrismaService } from '../../common/prisma.service';
+import { provisionalHandle } from '../auth/auth.service';
 import { ConsentsService } from '../consents/consents.service';
 
 /**
@@ -67,6 +68,11 @@ const THIRTY_DAYS_MS = HANDLE_CHANGE_INTERVAL_DAYS * 86_400_000;
 
 /** L'écran du lieu, troisième des six de §5. */
 const PLACE_STEP = 3;
+
+/** L'écran du profil, cinquième des six : nom et pseudo y sont obligatoires. */
+const PROFILE_STEP = 5;
+
+const ONBOARDING_PROFILE_MESSAGE = 'Indiquez votre nom et choisissez votre pseudo pour continuer.';
 
 /** Le refus de l'écran du lieu sans ville : même code que celui de `POST /journeys`. */
 const ONBOARDING_LOCATION_MESSAGE = 'Choisissez votre ville pour continuer.';
@@ -570,6 +576,25 @@ export class UsersService {
       throw new ApiError('LOCATION_REQUIRED', ONBOARDING_LOCATION_MESSAGE, 409);
     }
 
+    /**
+     * L'ÉCRAN DU PROFIL NE SE FRANCHIT PAS SANS NOM NI PSEUDO CHOISI.
+     *
+     * Le compte naît avec un nom vide et un pseudo provisoire. Le front prévient, mais un
+     * formulaire qu'on peut valider vide n'est pas un formulaire contrôlé : le serveur
+     * décide aussi. Le pseudo provisoire (`m` + début de l'identifiant) ne compte pas.
+     */
+    if (step === PROFILE_STEP) {
+      const identite = await this.prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { displayName: true, handle: true },
+      });
+      if (identite.displayName.trim().length < 2 || identite.handle === provisionalHandle(userId)) {
+        throw ApiError.validation([
+          { path: 'step', code: 'PROFILE_INCOMPLETE', message: ONBOARDING_PROFILE_MESSAGE },
+        ]);
+      }
+    }
+
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { onboardingStep: step } });
 
@@ -1068,6 +1093,13 @@ export class UsersService {
       if (blocked !== null) throw ApiError.notFound();
     }
 
+    /**
+     * « PROFIL VISIBLE HORS CONNEXION — NOM, VILLE ET PHASE SEULEMENT » : c'est la promesse écrite sur l'interrupteur
+     * du profil, et la route la rendait fausse — un visiteur anonyme lisait aussi la bio, les langues, les
+     * compétences, le statut, les types d'aide et les statistiques. Pour lui, ces champs sont rendus VIDES (les clés
+     * restent : le schéma est `.strict()` et le front les lit). Un membre connecté voit toujours la fiche entière.
+     */
+    const anonyme = viewerId === null;
     return {
       userId: user.id,
       handle: user.handle,
@@ -1077,15 +1109,15 @@ export class UsersService {
       verificationLevel: user.verificationLevel,
       country: user.originCountry,
       city: user.city,
-      languages: user.languages.map((l) => l.language),
-      skills: user.skills.map((s) => s.skill),
-      bio: user.profile?.bio ?? null,
-      occupationStatus: user.profile?.occupationStatus ?? null,
-      availableToHelp: user.profile?.availableToHelp ?? false,
-      helpTypes: user.profile?.helpTypes ?? [],
+      languages: anonyme ? [] : user.languages.map((l) => l.language),
+      skills: anonyme ? [] : user.skills.map((s) => s.skill),
+      bio: anonyme ? null : (user.profile?.bio ?? null),
+      occupationStatus: anonyme ? null : (user.profile?.occupationStatus ?? null),
+      availableToHelp: anonyme ? false : (user.profile?.availableToHelp ?? false),
+      helpTypes: anonyme ? [] : (user.profile?.helpTypes ?? []),
       memberSince: user.createdAt,
       stats:
-        user.stats === null
+        user.stats === null || anonyme
           ? null
           : {
               helpValidatedCount: user.stats.helpValidatedCount,

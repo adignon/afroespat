@@ -70,6 +70,12 @@ export const ACCOUNT_ERROR_CODES = {
   EMAIL_SEND_FAILED: 502,
   /** Aucune adresse n'est enregistrée sur le compte. */
   EMAIL_NOT_SET: 404,
+  /**
+   * Le fournisseur d'identité (Didit) a refusé d'ouvrir la session ou n'a pas répondu. `502` : la faute n'est ni
+   * celle du membre ni celle de ce serveur. Sans ce code, l'échec sortait en `500` et le membre lisait « Une erreur
+   * est survenue » sans savoir s'il devait recommencer.
+   */
+  KYC_SESSION_FAILED: 502,
 } as const;
 
 export type AccountErrorCode = keyof typeof ACCOUNT_ERROR_CODES;
@@ -95,6 +101,8 @@ export const ACCOUNT_ERROR_MESSAGES: Record<AccountErrorCode, string> = {
   EMAIL_RESEND_TOO_SOON: 'Un code vient d’être envoyé. Patientez un instant avant d’en demander un autre.',
   EMAIL_SEND_FAILED: 'Nous n’avons pas pu envoyer le message. Réessayez dans un instant.',
   EMAIL_NOT_SET: 'Aucune adresse email n’est enregistrée.',
+  KYC_SESSION_FAILED:
+    'Le service de vérification d’identité ne répond pas pour le moment. Aucun essai n’a été décompté : réessayez dans quelques minutes.',
 };
 
 // ── Bornes temporelles ──────────────────────────────────────────────────────

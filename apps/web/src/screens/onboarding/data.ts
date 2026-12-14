@@ -940,7 +940,7 @@ export function onboardingVals(
    * sens.
    */
   const choisi = actions.templates[state.goal];
-  const creeUnParcours = state.create && choisi?.createsJourney !== false;
+  const creeUnParcours = choisi?.createsJourney !== false;
 
   return {
     ...actions,
@@ -1270,9 +1270,10 @@ export function onboardingVals(
      */
     goals: goalCards(actions.templates, state.goal)
       .map((g, i) => ({ ...g, rang: i }))
-      .filter((g) => actions.templates[g.rang]?.createsJourney !== false)
       .map((g) => ({
         ...g,
+        // Un objectif sans parcours n'a pas d'étapes à annoncer : on ne dit pas « 0 étape ».
+        steps: actions.templates[g.rang]?.createsJourney === false ? '' : g.steps,
         onPick: () => patch({ goal: g.rang }),
         bg: g.on ? '#EFF7F3' : '#fff',
         bd: g.on ? '2px solid #16785E' : '1px solid #E6EBE9',
@@ -1287,40 +1288,17 @@ export function onboardingVals(
      * `#EFF7F3` / `2px solid #16785E` que la maquette emploie déjà pour la carte
      * choisie. Rien n'est inventé : c'est son état choisi, repris tel quel.
      */
-    goalsSansParcours: goalCards(actions.templates, state.goal)
-      .map((g, i) => ({ ...g, rang: i }))
-      .filter((g) => actions.templates[g.rang]?.createsJourney === false)
-      .map((g) => ({
-        ...g,
-        onPick: () => patch({ goal: g.rang }),
-        bg: g.on ? '#EFF7F3' : '#fff',
-        bd: g.on ? '2px solid #16785E' : '1px solid #E6EBE9',
-        iconBg: g.on ? '#fff' : '#E3F0EB',
-      })),
+    /** Plus de seconde section : tous les objectifs sont dans `goals` (voir `O03_LISTE_UNIQUE`). */
+    goalsSansParcours: [],
 
     // Un seul statut à la fois : c'est une colonne unique dans `user_profiles`.
     statuses: OCCUPATIONS.map((o, i) =>
       chip(o.label, state.occupation === i, () => patch({ occupation: i })),
     ),
 
-    /**
-     * ── UN OBJECTIF NON DÉVELOPPABLE NE CRÉE RIEN, ET LA CASE LE DIT ─────────
-     *
-     * « M'intégrer, rencontrer du monde » et « Aider les autres » portent
-     * `creates_journey = false` : choisir l'un d'eux n'ouvre aucun parcours, et
-     * `use-onboarding-flow.ts` s'arrête avant la création.
-     *
-     * La case et sa phrase doivent le dire. Sans cela l'écran annonçait « Le
-     * parcours “M'intégrer, rencontrer du monde” (0 étapes) sera créé à la fin de
-     * l'inscription » — mesuré au navigateur — c'est-à-dire exactement ce qui ne
-     * se passera pas. Un engagement faux sur le dernier écran avant la fin.
-     *
-     * `creeUnParcours` est donc la VÉRITÉ AFFICHÉE : la case du membre ET le type
-     * choisi. L'état `state.create` n'est pas touché — le membre le retrouve tel
-     * qu'il l'a laissé s'il revient sur un parcours développable.
-     */
+    /** Plus de case : le parcours est créé dès que l'objectif choisi en a un (voir `creeUnParcours`). */
     create: creeUnParcours,
-    toggleCreate: () => patch({ create: !state.create }),
+    toggleCreate: () => undefined,
     createBg: creeUnParcours ? '#16785E' : '#fff',
     createBd: creeUnParcours ? 'none' : '1.5px solid #CBD5D1',
     /**

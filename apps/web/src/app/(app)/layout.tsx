@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { BandeauHorsConnexion } from '@/components/bandeau-hors-connexion';
+import { BarreOngletsMobile } from '@/components/navigation/barre-onglets-mobile';
 import { GardeSession } from '@/components/garde-session';
 import { NavigationDouce } from '@/components/navigation-douce';
 import { VoileChargement } from '@/components/voile-chargement';
@@ -60,6 +61,8 @@ export default function LayoutApplication({
       <NavigationDouce />
       {children}
       {fenetre}
+      {/* Après le contenu : collante en bas du téléphone, masquée là où un cadre dessine déjà la sienne. */}
+      <BarreOngletsMobile />
     </GardeSession>
   );
 }

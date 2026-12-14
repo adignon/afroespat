@@ -668,6 +668,8 @@ export const ADMIN_CONTENT_ERROR_CODES = {
   PAGE_NOT_DELETABLE: 409,
   FLAG_KEY_TAKEN: 409,
   TEMPLATE_CODE_TAKEN: 409,
+  /** Un type de parcours que des membres suivent ne se supprime pas : on le désactive. */
+  TEMPLATE_IN_USE: 409,
   STEP_CODE_TAKEN: 409,
   VERSION_NOT_DRAFT: 409,
   VERSION_EMPTY: 422,
@@ -694,6 +696,8 @@ export const ADMIN_CONTENT_ERROR_MESSAGES: Record<AdminContentErrorCode, string>
   PAGE_NOT_DELETABLE: 'Une page déjà publiée ne se supprime pas : publiez une nouvelle version.',
   FLAG_KEY_TAKEN: 'Un drapeau porte déjà cette clé.',
   TEMPLATE_CODE_TAKEN: 'Un type de parcours porte déjà ce code.',
+  TEMPLATE_IN_USE:
+    'Des membres suivent déjà ce parcours : il ne peut pas être supprimé. Désactivez-le pour ne plus le proposer.',
   STEP_CODE_TAKEN: 'Une définition d’étape porte déjà ce code.',
   VERSION_NOT_DRAFT: 'Seul un brouillon peut être modifié ou publié.',
   VERSION_EMPTY: 'Une version doit compter au moins une étape.',
@@ -737,6 +741,7 @@ export const ADMIN_CONTENT_AUDIT_ACTIONS = {
   userExported: 'user.exported',
   templateCreated: 'template.created',
   templateUpdated: 'template.updated',
+  templateDeleted: 'template.deleted',
   stepDefinitionCreated: 'step_definition.created',
   stepDefinitionUpdated: 'step_definition.updated',
   templateVersionCreated: 'template.version_created',

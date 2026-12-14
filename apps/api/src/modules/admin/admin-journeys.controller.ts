@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   STAFF_SCOPES,
@@ -52,6 +52,13 @@ export class AdminJourneysController {
     @Body(zodPipe(templateUpdateSchema)) body: z.infer<typeof templateUpdateSchema>,
   ) {
     return this.journeys.updateTemplate(staff, id, body);
+  }
+
+  @Delete('templates/:id')
+  @RequiresStaffRole(...STAFF_SCOPES.content)
+  @ApiOperation({ summary: 'Supprime un type de parcours (refusé si des membres le suivent)' })
+  deleteTemplate(@Staff() staff: StaffUser, @Param('id', zodPipe(uuidSchema)) id: string) {
+    return this.journeys.deleteTemplate(staff, id);
   }
 
   @Post('templates/:id/versions')

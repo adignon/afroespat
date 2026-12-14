@@ -73,6 +73,8 @@ export interface LigneDemande {
   readonly href: string;
   /** Le pied — auteur et « Répondre » — ne se dessine que sur une demande ouverte. */
   readonly ouverte: boolean;
+  /** Vrai quand la demande est la mienne : « Répondre » n'a alors pas de sens et n'est pas dessiné. */
+  readonly moi?: boolean;
   readonly auteur: string;
   readonly auteurInitiales: string;
   readonly auteurFond: string;

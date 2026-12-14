@@ -115,7 +115,11 @@ export function EcranMessagerie({
    * La profondeur (pages de messages / de conversations déjà chargées) appartient à
    * UNE conversation : changer d'adresse la remet à une page, sans effet à écrire.
    */
-  const [profondeur, setProfondeur] = useState({ id: conversationId, messages: 1, conversations: 1 });
+  const [profondeur, setProfondeur] = useState({
+    id: conversationId,
+    messages: 1,
+    conversations: 1,
+  });
   const pagesMessages = profondeur.id === conversationId ? profondeur.messages : 1;
   const pagesConversations = profondeur.conversations;
   const charger = useCallback(
@@ -172,7 +176,18 @@ export function EcranMessagerie({
               }
               mobile={
                 vue === 'liste' ? (
-                  <M01Mobile {...vivantes} />
+                  /*
+                   * SUR TÉLÉPHONE, LA LISTE N'A AUCUNE CONVERSATION SÉLECTIONNÉE. L'écran
+                   * d'ordinateur ouvre la première (deux volets) ; ici la liste est seule,
+                   * et surligner une ligne laissait croire qu'elle était déjà ouverte.
+                   */
+                  <M01Mobile
+                    {...vivantes}
+                    conversations={vivantes.conversations.map((c) => ({
+                      ...c,
+                      fond: 'transparent',
+                    }))}
+                  />
                 ) : vivantes.conversationBloquee === true ? (
                   <M01BloqueMobileConversation {...vivantes} />
                 ) : (
@@ -202,7 +217,11 @@ export function EcranMessagerie({
  * ⚠ AUCUNE SAISIE N'EST BRANCHÉE, donc. Le champ reste ce que la maquette en
  * dessine, comme le composeur du fil et comme « Publier ».
  */
-export function EcranRecherche({ requete, type, filtres = FILTRES_VIDES }: {
+export function EcranRecherche({
+  requete,
+  type,
+  filtres = FILTRES_VIDES,
+}: {
   readonly requete: string;
   /** Ville, rayon, pays, période, état — lus de l'URL par la page (voir `x01/filtres.ts`). */
   readonly filtres?: ValeursFiltresRecherche;
@@ -245,7 +264,9 @@ export function EcranRecherche({ requete, type, filtres = FILTRES_VIDES }: {
        */
       squelette={{ ...SQUELETTE_X01, vide: ATTENTE_X01 }}
     >
-      {(donnees) => <X01AvecSuite donnees={donnees} requete={requete} type={type} filtres={filtres} />}
+      {(donnees) => (
+        <X01AvecSuite donnees={donnees} requete={requete} type={type} filtres={filtres} />
+      )}
     </EcranDonnees>
   );
 }
@@ -277,7 +298,13 @@ function X01AvecSuite({
         : chargerResultatsSuivants(requete, type, filtres, curseur, signal),
   });
   const complet: X01Data = { ...donnees, resultats: items, plusResultats: plus };
-  return <ScreenFrames screen="X01" desktop={<X01Desktop {...complet} />} mobile={<X01Mobile {...complet} />} />;
+  return (
+    <ScreenFrames
+      screen="X01"
+      desktop={<X01Desktop {...complet} />}
+      mobile={<X01Mobile {...complet} />}
+    />
+  );
 }
 
 /**
@@ -329,9 +356,7 @@ export function EcranNotifications({
           {(vivantes) => (
             <ScreenFrames
               screen="X02"
-              desktop={
-                panneau ? <X02DesktopPanneau {...vivantes} /> : <X02Desktop {...vivantes} />
-              }
+              desktop={panneau ? <X02DesktopPanneau {...vivantes} /> : <X02Desktop {...vivantes} />}
               mobile={<X02Mobile {...vivantes} />}
             />
           )}
@@ -370,7 +395,15 @@ export const SQUELETTE_M01: M01Data = {
   moi: SOCLE_BARRE,
   conversations: [],
   demandes: { total: 0, liste: [] },
-  entete: { nom: '', sousTitre: '', estParcours: false, photo: null, initiales: '', fond: '#E0733A', profil: null },
+  entete: {
+    nom: '',
+    sousTitre: '',
+    estParcours: false,
+    photo: null,
+    initiales: '',
+    fond: '#E0733A',
+    profil: null,
+  },
   messages: [],
 };
 

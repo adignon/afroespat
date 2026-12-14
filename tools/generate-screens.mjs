@@ -48,12 +48,16 @@ import { AG_E01_PANNEAU_HAUTEUR } from './adaptations/agenda-panneau-hauteur.mjs
 import { K02_SOI_SANS_GESTES } from './adaptations/profil-soi-sans-gestes.mjs';
 import { ADAPTATIONS_NOTIFICATIONS_MOBILE, AJOUTS_NOTIFICATIONS_MOBILE } from './adaptations/notifications-mobile.mjs';
 import { ADAPTATIONS_PROFIL_MOBILE, AJOUTS_PROFIL_MOBILE } from './adaptations/profil-mobile-champs.mjs';
+import { ADAPTATIONS_PROFIL_AIDES, AJOUTS_PROFIL_AIDES } from './adaptations/profil-aides.mjs';
 import { ADAPTATIONS_EVENEMENT_MOBILE, AJOUTS_EVENEMENT_MOBILE } from './adaptations/evenement-mobile-champs.mjs';
 import { ADAPTATIONS_RESEAU_MOBILE } from './adaptations/reseau-mobile-champs.mjs';
 import { ADAPTATIONS_AIDER_MOBILE } from './adaptations/aider-mobile-tri.mjs';
 import { ADAPTATIONS_O02_MOBILE } from './adaptations/o02-mobile-parite.mjs';
 import { ADAPTATIONS_LOGEMENT_EN_PAUSE } from './adaptations/logement-en-pause.mjs';
 import { ADAPTATIONS_COMPTE_MOBILE_DECONNEXION } from './adaptations/compte-mobile-deconnexion.mjs';
+import { ADAPTATIONS_NAVIGATION_MOBILE, AJOUTS_NAVIGATION_MOBILE } from './adaptations/navigation-mobile.mjs';
+import { ADAPTATIONS_MESSAGERIE_LOT3, AJOUTS_MESSAGERIE_LOT3 } from './adaptations/messagerie-lot3.mjs';
+import { ADAPTATIONS_RESEAU_COLONNE } from './adaptations/reseau-colonne.mjs';
 import { ADAPTATIONS_DONNEES_VIVES, AJOUTS_DONNEES_VIVES } from './adaptations/donnees-vives.mjs';
 import { ADAPTATIONS_COMPTE_SUPPRESSION, AJOUTS_COMPTE_SUPPRESSION } from './adaptations/compte-suppression-vivante.mjs';
 import {
@@ -2082,6 +2086,37 @@ const O03_SANS_PARCOURS = {
   },
 };
 
+/**
+ * O03 — UNE SEULE LISTE D'OBJECTIFS, ET LE PARCOURS SE CRÉE TOUT SEUL.
+ *
+ * Le porteur : « on va retirer la case "Créer un parcours" pour le faire
+ * systématiquement quand le parcours contient des étapes […] on liste juste la
+ * liste des objectifs existants ; quand l'utilisateur clique sur une avec des
+ * étapes, on lui crée ça automatiquement. »
+ *
+ * Retire donc la case, le séparateur « SANS CRÉER DE PARCOURS » et la seconde
+ * grille. `goals` (data.ts) porte maintenant TOUS les objectifs ; le flux crée le
+ * parcours dès que l'objectif choisi en a un (`createsJourney`).
+ */
+const O03_LISTE_UNIQUE = {
+  screens: ['O03'],
+  nom: 'O03_LISTE_UNIQUE',
+  why: 'Une seule liste d’objectifs : plus de case « créer le parcours », plus de séparateur.',
+  provides: [],
+  apply(jsx) {
+    const motif =
+      /\n?[ \t]*<button onClick=\{toggleCreate\}[\s\S]*?\{\(goalsSansParcours \?\? \[\]\)\.map[\s\S]*?<\/Fragment>\)\)\}\s*<\/div>/;
+    if (!motif.test(jsx)) return { jsx, applied: false };
+    let out = jsx.replace(motif, '');
+    // Téléphone : la liste, plus longue, touchait « Continuer ». Le ressort garde 20 px au moins.
+    out = out.replace(
+      /<div style=\{\{ flex: "1" \}\}><\/div>(\s*<button[^>]*style=\{\{ width: "100%", height: "52px")/,
+      '<div style={{ flex: "1", minHeight: "20px" }}></div>$1',
+    );
+    return { jsx: out, applied: true };
+  },
+};
+
 const O03_OBJECTIFS = {
   screens: ['O03'],
   nom: 'O03_OBJECTIFS',
@@ -2474,6 +2509,38 @@ const O04_COMPTEUR_AIDES = {
       '<div style={{ fontSize: "11.5px", color: "#5D6B66", fontWeight: "600", ' +
       'marginTop: "10px" }}>{helpTypesCount}</div>';
     return { jsx: `${jsx.slice(0, i)}${ligne}${jsx.slice(i)}`, applied: true };
+  },
+};
+
+/**
+ * O04 TÉLÉPHONE — LES TYPES D'AIDE MANQUAIENT SOUS L'INTERRUPTEUR.
+ *
+ * Le cadre d'ordinateur déroule, quand « Disponible pour aider » est actif, le
+ * compteur et les pastilles de types. Le cadre de 390 px ne dessinait que
+ * l'interrupteur : sur téléphone, un membre se déclarait disponible sans pouvoir
+ * dire pour quoi. Le même bloc est posé sous la carte, avec les mêmes données
+ * (`helpTypes`, `helpTypesCount`) et les mêmes pastilles.
+ */
+const O04_AIDES_MOBILE = {
+  screens: ['O04'],
+  nom: 'O04_AIDES_MOBILE',
+  why: 'Sur téléphone, l’interrupteur d’aide déroule enfin les types d’aide à choisir.',
+  provides: ['helpTypes', 'helpTypesCount'],
+  apply(jsx) {
+    // Le cadre d'ordinateur les porte déjà.
+    if (jsx.includes('(helpTypes ?? [])')) return { jsx, applied: false };
+    // Posée AVANT les rôles interactifs : le bouton n'existe pas encore, on ancre sur la pastille de l'interrupteur.
+    const motif = /(Disponible pour aider<\/span>[\s\S]*?<\/span><\/span><\/div>)/;
+    if (!motif.test(jsx)) return { jsx, applied: false };
+    const bloc =
+      '{help ? (<div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>' +
+      '<div style={{ fontSize: "11.5px", color: "#5D6B66", fontWeight: "600" }}>{helpTypesCount}</div>' +
+      '<div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>{(helpTypes ?? []).map((h, hIndex) => (' +
+      '<Fragment key={hIndex}><button type="button" onClick={h.onPick} aria-pressed={h.on} ' +
+      'style={{ padding: "8px 14px", borderRadius: "999px", fontSize: "12.5px", fontWeight: "600", ' +
+      'background: h.bg, color: h.fg, border: `1px solid ${h.bd}`, font: "inherit", cursor: "pointer", ' +
+      'lineHeight: "normal" }}>{h.label}</button></Fragment>))}</div></div>) : null}';
+    return { jsx: jsx.replace(motif, (m) => m + bloc), applied: true };
   },
 };
 
@@ -10166,8 +10233,9 @@ const H01_FIL = {
     if (mr !== null) {
       out =
         out.slice(0, mr.index) +
-        `<Link href={d.href ?? "/entraide"} data-entraide-repondre={d.href} ` +
-        `${mr[1].replace(' }}', ', textDecoration: "none" }}')}>Répondre</Link>` +
+        // « Répondre » n'a pas de sens sur MA demande : `d.moi` la retire (point 24 de l'audit).
+        `{d.moi === true ? null : (<Link href={d.href ?? "/entraide"} data-entraide-repondre={d.href} ` +
+        `${mr[1].replace(' }}', ', textDecoration: "none" }}')}>Répondre</Link>)}` +
         out.slice(mr.index + mr[0].length);
       pris += 1;
     }
@@ -11680,8 +11748,8 @@ const M01_MENU = {
            * adresse vide n'est de toute façon pas une destination.
            */
           `{menu?.profil ? (<Link href={menu.profil} data-menu-profil="" style={{ ${style}, ` +
-          `textDecoration: "none", color: "inherit" }}>${icone}${texte}</Link>) : ` +
-          `(<span style={{ ${style} }}>${icone}${texte}</span>)}`,
+          `textDecoration: "none", color: "inherit" }}>${icone}{menu.profilLibelle ?? "${texte}"}</Link>) : ` +
+          `(<span style={{ ${style} }}>${icone}{menu?.profilLibelle ?? "${texte}"}</span>)}`,
       },
       {
         texte: 'Mettre en sourdine',
@@ -11695,11 +11763,15 @@ const M01_MENU = {
       },
       {
         texte: 'Bloquer',
+        /**
+         * PAS SUR UNE CONVERSATION DE GROUPE : un parcours ou un fil de modération n'a pas UN
+         * interlocuteur à bloquer, et le clic ne faisait rien. `menu.groupe` la masque.
+         */
         rendu: (style, icone, texte) =>
-          `<button type="button" onClick={menu?.onBloquer} disabled={menu?.menuOccupe === true} ` +
+          `{menu?.groupe === true ? null : (<button type="button" onClick={menu?.onBloquer} disabled={menu?.menuOccupe === true} ` +
           `data-menu-bloquer="" style={{ ${style}, width: "100%", background: "none", ` +
           `border: "none", padding: 0, font: "inherit", textAlign: "left", color: "#C2453B", ` +
-          `cursor: menu?.menuOccupe === true ? "default" : "pointer" }}>${icone}${texte}</button>`,
+          `cursor: menu?.menuOccupe === true ? "default" : "pointer" }}>${icone}${texte}</button>)}`,
       },
       {
         texte: 'Signaler',
@@ -11709,8 +11781,8 @@ const M01_MENU = {
          * recâble rien, on emprunte ce qui existe.
          */
         rendu: (style, icone, texte) =>
-          `<Link href="?feuille=signaler" data-menu-signaler="" style={{ ${style}, ` +
-          `textDecoration: "none", color: "#C2453B" }}>${icone}${texte}</Link>`,
+          `{menu?.groupe === true ? null : (<Link href="?feuille=signaler" data-menu-signaler="" style={{ ${style}, ` +
+          `textDecoration: "none", color: "#C2453B" }}>${icone}${texte}</Link>)}`,
       },
     ];
 
@@ -18018,6 +18090,7 @@ function adaptFields(jsx, section) {
     A14_ETAPES,
     O03_OBJECTIFS,
     O03_SANS_PARCOURS,
+    O03_LISTE_UNIQUE,
     A14_SUJETS,
     /**
      * APRÈS `A14_SUJETS`, ET CE N'EST PAS UN DÉTAIL D'ORDRE : le champ du sujet
@@ -18037,6 +18110,7 @@ function adaptFields(jsx, section) {
     A14_PANNEAU_DEFILE,
     A14_ACTIONS_MOBILE,
     O04_COMPTEUR_AIDES,
+    O04_AIDES_MOBILE,
     O05_SANS_LIBELLE_DE_VARIANTE,
     O05_DESCRIPTION_FACULTATIVE,
     O05_COMMENCER,
@@ -18342,6 +18416,8 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_NOTIFICATIONS_MOBILE,
     // K01 mobile : Nom, Pseudo, Phase, Arrivée, Pays, Statut, visibilité, photo (tools/adaptations/profil-mobile-champs.mjs).
     ...ADAPTATIONS_PROFIL_MOBILE,
+    // K01 (deux largeurs) : les types d'aide du profil sous l'interrupteur (tools/adaptations/profil-aides.mjs).
+    ...ADAPTATIONS_PROFIL_AIDES,
     // E03 mobile : Description, Ville, Fin, réseau, couverture (tools/adaptations/evenement-mobile-champs.mjs).
     ...ADAPTATIONS_EVENEMENT_MOBILE,
     // Lot A « tout gratuit » : en dernier, ses motifs lisent du JSX déjà branché.
@@ -18398,6 +18474,12 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_COMPTE_MOBILE_DECONNEXION,
     // W7 : interrupteur à vraie piste, panneau de choix ancré (tools/adaptations/interrupteur-vivant.mjs).
     ...ADAPTATIONS_INTERRUPTEUR_VIVANT,
+    // Navigation du téléphone : tiroir de menu, retour vivant, marqueur de barre d'onglets (tools/adaptations/navigation-mobile.mjs).
+    ...ADAPTATIONS_NAVIGATION_MOBILE,
+    // Messagerie : le crayon ouvre « Nouveau message » (tools/adaptations/messagerie-lot3.mjs).
+    ...ADAPTATIONS_MESSAGERIE_LOT3,
+    // Réseau : plus de cartes « Rôles » ni « À propos » à droite (tools/adaptations/reseau-colonne.mjs).
+    ...ADAPTATIONS_RESEAU_COLONNE,
   ]) {
     /**
      * `['*']` — LA TRANSFORMATION VAUT POUR TOUS LES ÉCRANS.
@@ -19675,6 +19757,7 @@ const AJOUTS = {
   ...AJOUTS_AGENDA_VIVANT,
   ...AJOUTS_NOTIFICATIONS_MOBILE,
   ...AJOUTS_PROFIL_MOBILE,
+  ...AJOUTS_PROFIL_AIDES,
   ...AJOUTS_EVENEMENT_MOBILE,
   ...AJOUTS_BOUTONS_INERTES,
   ...AJOUTS_SERVICES_VIVANT,
@@ -19684,6 +19767,8 @@ const AJOUTS = {
   ...AJOUTS_DONNEES_VIVES,
   ...AJOUTS_COMPTE_SUPPRESSION,
   ...AJOUTS_INTERRUPTEUR_VIVANT,
+  ...AJOUTS_NAVIGATION_MOBILE,
+  ...AJOUTS_MESSAGERIE_LOT3,
 };
 
 /**

@@ -387,8 +387,17 @@ describe('compte et profil (01 §2.6, §2.7)', () => {
     await expect(users.advanceOnboarding(userId, 3)).resolves.toEqual({ step: 3 });
   });
 
+  it('refuse l’écran du profil sans nom ni pseudo choisis (PROFILE_INCOMPLETE)', async () => {
+    const userId = await newMember();
+    // Nom vide et pseudo provisoire : le formulaire ne se franchit pas.
+    await expect(users.advanceOnboarding(userId, 5)).rejects.toMatchObject({ status: 400 });
+    expect((await users.me(userId)).onboarding.step).toBeLessThan(5);
+  });
+
   it('émet `user.onboarded` au dernier écran, et pas avant', async () => {
     const userId = await newMember();
+    // L'écran du profil exige un nom et un pseudo choisis (le pseudo provisoire ne compte pas).
+    await prisma.user.update({ where: { id: userId }, data: { displayName: 'Awa Test', handle: `awa${userId.slice(0, 6)}` } });
     await users.advanceOnboarding(userId, 5);
     expect(
       await prisma.domainEvent.count({ where: { aggregateId: userId, type: 'user.onboarded' } }),
@@ -451,6 +460,35 @@ describe('compte et profil (01 §2.6, §2.7)', () => {
     }
     expect(JSON.stringify(profile)).not.toContain('phoneEncrypted');
     expect(profile.handle).toBe(handle);
+  });
+
+  it('hors connexion, un profil public ne montre que le nom, la ville et la phase', async () => {
+    const userId = await newMember();
+    const lui = await newMember();
+    const handle = `horsco${counter}`;
+    await users.updateMe(userId, { handle });
+    await users.updateProfile(userId, {
+      isPublic: true,
+      bio: 'Une bio privée.',
+      availableToHelp: true,
+      helpTypes: ['PAPERWORK'],
+    });
+
+    const anonyme = await users.publicProfile(handle, null);
+    expect(anonyme.handle).toBe(handle);
+    expect(anonyme.bio).toBeNull();
+    expect(anonyme.languages).toEqual([]);
+    expect(anonyme.skills).toEqual([]);
+    expect(anonyme.helpTypes).toEqual([]);
+    expect(anonyme.availableToHelp).toBe(false);
+    expect(anonyme.occupationStatus).toBeNull();
+    expect(anonyme.stats).toBeNull();
+
+    // Un membre connecté, lui, lit la fiche entière.
+    const membre = await users.publicProfile(handle, lui);
+    expect(membre.bio).toBe('Une bio privée.');
+    expect(membre.availableToHelp).toBe(true);
+    expect(membre.helpTypes).toEqual(['PAPERWORK']);
   });
 
   /**

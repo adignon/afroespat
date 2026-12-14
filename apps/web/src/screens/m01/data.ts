@@ -231,6 +231,17 @@ export interface EnteteConversation {
   readonly fond: string;
   /** `/<handle>` — le profil public, vers lequel mène « Voir le profil ». */
   readonly profil: string | null;
+  /**
+   * CE QUE `profil` OUVRE, dit par son nom : « Voir le profil » (une personne), « Voir le
+   * parcours » (conversation de parcours), « Voir le réseau » (fil de modération). Absent =
+   * « Voir le profil ».
+   */
+  readonly profilLibelle?: string;
+  /**
+   * Conversation de GROUPE (parcours, modération) : il n'y a pas UN interlocuteur, donc ni
+   * « Bloquer » ni « Signaler » le membre dans le menu — on signale un message, depuis sa bulle.
+   */
+  readonly groupe?: boolean;
   /** Les membres, tels que `members[].displayName` les nomme. */
   readonly sousTitre: string;
 }

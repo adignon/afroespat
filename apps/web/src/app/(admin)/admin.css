@@ -509,6 +509,15 @@
     z-index: var(--z-entete-tableau);
     background: #fff;
   }
+  /*
+   * UN TABLEAU DANS UNE CARTE QUI DÉFILE (`data-admin-defile`) NE COLLE PAS : la carte est son conteneur de défilement,
+   * et `top: 64px` y décalait l'en-tête de 64 px DANS la carte — il recouvrait la première ligne, et le titre des
+   * colonnes ne se lisait plus (bibliothèque d'étapes, relevé par le porteur).
+   */
+  [data-admin] [data-admin-defile] table thead th {
+    position: static;
+    top: auto;
+  }
 }
 [data-admin] table tbody tr {
   transition: background-color 0.14s ease;

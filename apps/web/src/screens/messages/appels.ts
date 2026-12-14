@@ -29,20 +29,9 @@ import { ApiError, fetchMe, memberApi, voidResponse } from '@/lib/api/index';
 import { choisirOuverte, estIdentifiantConversation, lirePages } from './ouverture';
 import { urlMedia } from '@/lib/api/base';
 import { photoFondFor } from '../a14/data';
-import {
-  cartesGroupees,
-  cartesPlates,
-  filtresDe,
-  suggestionsDe,
-  videDe,
-} from '../x01/from-api';
+import { cartesGroupees, cartesPlates, filtresDe, suggestionsDe, videDe } from '../x01/from-api';
 import type { BarreHaute } from './data';
-import type {
-  BulleMessage,
-  EnteteConversation,
-  M01Data,
-  RangeeConversation,
-} from '../m01/data';
+import type { BulleMessage, EnteteConversation, M01Data, RangeeConversation } from '../m01/data';
 import type { ResultatRecherche, ValeursFiltresRecherche, X01Data } from '../x01/data';
 import { FILTRES_VIDES } from '../x01/filtres';
 import {
@@ -116,7 +105,10 @@ import { avatarColor } from '../accueil/from-api';
 
 /** « Amina Diallo » → « AD ». Deux initiales au plus, comme la maquette les dessine. */
 function initialesDe(nom: string): string {
-  const mots = nom.trim().split(/\s+/).filter((m) => m !== '');
+  const mots = nom
+    .trim()
+    .split(/\s+/)
+    .filter((m) => m !== '');
   return mots
     .slice(0, 2)
     .map((m) => [...m][0]?.toUpperCase() ?? '')
@@ -526,7 +518,13 @@ export async function chargerM01(
     messagesAnterieurs: fil?.nextCursor !== null && fil?.nextCursor !== undefined,
     conversationsSuivantes: plusDeConversations,
     conversationDemande:
-      ouverte === null ? null : ouverte.pendingForMe ? 'recue' : ouverte.awaitingReply ? 'envoyee' : null,
+      ouverte === null
+        ? null
+        : ouverte.pendingForMe
+          ? 'recue'
+          : ouverte.awaitingReply
+            ? 'envoyee'
+            : null,
     conversationPrenom:
       ouverte === null || ouverte.title !== null
         ? null
@@ -582,7 +580,9 @@ export function bullesDuFil(
     .filter((m) => m.mine || m.kind === 'SYSTEM' || m.body !== null)
     .reverse();
   const lu = fil.meta.seenAt === null ? null : Date.parse(fil.meta.seenAt);
-  const derniere = [...chrono].reverse().find((m) => m.mine && m.kind !== 'SYSTEM' && m.deletedAt === null) ?? null;
+  const derniere =
+    [...chrono].reverse().find((m) => m.mine && m.kind !== 'SYSTEM' && m.deletedAt === null) ??
+    null;
   return chrono.map((m) =>
     bulleDe(m, nomsParHandle, lu !== null && m.id === derniere?.id && Date.parse(m.sentAt) <= lu),
   );
@@ -662,8 +662,32 @@ function enteteDe(ouverte: Conversation | null, moiId: string): EnteteConversati
      * `components/barre-haute/membre.tsx` : « L'arobase n'est pas une décoration
      * — sans elle, le lien rend 404 ».
      */
-    profil: estParcours || lui === null ? null : `/@${lui.handle}`,
+    profil: lienDeConversation(ouverte, lui?.handle ?? null),
+    profilLibelle: libelleDuLien(ouverte),
+    groupe: ouverte.kind === 'JOURNEY' || ouverte.kind === 'COMMUNITY_MODERATION',
   };
+}
+
+/**
+ * OÙ MÈNE L'ENTRÉE « VOIR … » DU MENU, selon le genre de la conversation.
+ *
+ *   · DIRECT, MENTORSHIP — l'interlocuteur est une personne : son profil public ;
+ *   · JOURNEY — le parcours (`/parcours/:id`), pas un profil ;
+ *   · COMMUNITY_MODERATION — le réseau (`/reseaux/:slug`).
+ *
+ * `null` quand la route n'a pas rendu de quoi construire l'adresse : l'entrée reste un libellé.
+ */
+function lienDeConversation(c: Conversation, handle: string | null): string | null {
+  if (c.kind === 'JOURNEY') return c.journeyId ? `/parcours/${c.journeyId}` : null;
+  if (c.kind === 'COMMUNITY_MODERATION')
+    return c.communitySlug ? `/reseaux/${c.communitySlug}` : null;
+  return handle === null ? null : `/@${handle}`;
+}
+
+function libelleDuLien(c: Conversation): string {
+  if (c.kind === 'JOURNEY') return 'Voir le parcours';
+  if (c.kind === 'COMMUNITY_MODERATION') return 'Voir le réseau';
+  return 'Voir le profil';
 }
 
 // ─── X01 · la recherche ──────────────────────────────────────────────────────
@@ -730,10 +754,7 @@ export async function chargerX01(
   const [me, suggestions] = await Promise.all([
     fetchMe(),
     assezPourSuggerer
-      ? memberApi.get(
-          `/search/suggest?q=${encodeURIComponent(q)}`,
-          suggestResponseSchema,
-        )
+      ? memberApi.get(`/search/suggest?q=${encodeURIComponent(q)}`, suggestResponseSchema)
       : Promise.resolve({ items: [] as SuggestResponse['items'] }),
   ]);
 
@@ -758,7 +779,10 @@ export async function chargerX01(
    */
   const [groupes, plats] = assezPourChercher
     ? await Promise.all([
-        memberApi.get(`/search?q=${encodeURIComponent(q)}${filtresEnRequete(filtres)}`, groupedSearchResponseSchema),
+        memberApi.get(
+          `/search?q=${encodeURIComponent(q)}${filtresEnRequete(filtres)}`,
+          groupedSearchResponseSchema,
+        ),
         typeRetenu === null
           ? Promise.resolve(null)
           : memberApi.get(
@@ -889,10 +913,7 @@ const CATEGORIES_DU_FILTRE: Readonly<Record<string, readonly NotificationCategor
 };
 
 /** L'ordre des pastilles est celui de la maquette ; « Tout » d'abord. */
-const FILTRES_NOTIFICATIONS: readonly string[] = [
-  'Tout',
-  ...Object.keys(CATEGORIES_DU_FILTRE),
-];
+const FILTRES_NOTIFICATIONS: readonly string[] = ['Tout', ...Object.keys(CATEGORIES_DU_FILTRE)];
 
 export function filtresNotifications(choisi: string): readonly FiltreNotification[] {
   return FILTRES_NOTIFICATIONS.map((libelle) => {

@@ -107,6 +107,10 @@ export interface BarreHaute {
 export interface MenuConversation {
   /** `/<handle>` du profil public, ou `null` sur une conversation de parcours. */
   readonly profil?: string | null;
+  /** « Voir le profil », « Voir le parcours » ou « Voir le réseau » — selon la conversation. */
+  readonly profilLibelle?: string;
+  /** Conversation de groupe : ni « Bloquer » ni « Signaler » le membre. */
+  readonly groupe?: boolean;
   /** L'état courant : le libellé de l'entrée en dépend. */
   readonly sourdine?: boolean;
   readonly onSourdine?: () => void;

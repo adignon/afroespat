@@ -199,9 +199,9 @@ const hrefReseau = (slug: string): string => `/reseaux/${encodeURIComponent(slug
 export function myNetFrom(c: MyCommunity): MyNetView {
   return {
     // Avec un logo, le carré montre l'image et tait ses initiales.
-    i: c.logoUrl === null ? initials(c.name) : '',
+    i: logoDe(c) === null ? initials(c.name) : '',
     name: c.name,
-    bg: fondImage(c.logoUrl, tint(c.slug)),
+    bg: fondLogo(c),
     members: membersLabel(c.memberCount),
     unread: null,
     muted: c.muted,
@@ -220,6 +220,38 @@ export function myNetFrom(c: MyCommunity): MyNetView {
  */
 function fondImage(url: string | null, teinte: string): string {
   return url === null ? teinte : `url("${urlMedia(url)}") center / cover no-repeat, ${teinte}`;
+}
+
+/**
+ * LA PHOTO D'UN RÉSEAU : son logo, et pour un réseau de PAYS sans logo, LE DRAPEAU.
+ *
+ * Le porteur : « Pour les groupes des pays il n'y a pas de photos. Il faut que la photo de
+ * profil soit le drapeau du pays. » Les réseaux automatiques de pays n'ont pas de logo
+ * (`logoUrl: null`) et leur adresse est `pays-<iso2>` (`pays-bj`). Les drapeaux sont servis
+ * par le site lui-même (`public/flags/<iso2>.svg`) : la politique de sécurité n'autorise
+ * aucune image d'un autre domaine. Un logo posé par la modération l'emporte sur le drapeau.
+ *
+ * Rend une adresse DÉJÀ complète (média résolu ou chemin du site), ou `null` : les initiales.
+ */
+export function logoDe(c: {
+  readonly kind: string;
+  readonly slug: string;
+  readonly logoUrl: string | null;
+}): string | null {
+  if (c.logoUrl !== null) return urlMedia(c.logoUrl);
+  if (c.kind !== 'COUNTRY') return null;
+  const iso2 = /^pays-([a-z]{2})$/.exec(c.slug)?.[1];
+  return iso2 === undefined ? null : `/flags/${iso2}.svg`;
+}
+
+function fondLogo(c: {
+  readonly kind: string;
+  readonly slug: string;
+  readonly logoUrl: string | null;
+}): string {
+  const logo = logoDe(c);
+  const teinte = tint(c.slug);
+  return logo === null ? teinte : `url("${logo}") center / cover no-repeat, ${teinte}`;
 }
 
 export function myNetsFrom(items: readonly MyCommunity[]): readonly MyNetView[] {
@@ -255,7 +287,9 @@ export function discoverFrom(c: DiscoverCommunity): DiscoverView {
     desc: c.description ?? '',
     members: membersLabel(c.memberCount),
     cta: c.joined ? 'Ouvrir' : attente ? 'Demande envoyée' : demande ? 'Demander' : 'Rejoindre',
-    cover: fondImage(c.coverUrl, tint(c.slug)),
+    // Sans couverture, un réseau de pays montre son drapeau (voir `logoDe`).
+    cover:
+      c.coverUrl === null && logoDe(c) !== null ? fondLogo(c) : fondImage(c.coverUrl, tint(c.slug)),
     btnBg: c.joined || demande || attente ? '#F2F5F4' : '#16785E',
     btnFg: attente ? '#8A958F' : c.joined || demande ? '#0F5C48' : '#fff',
     slug: c.slug,
@@ -613,8 +647,8 @@ export function pollFrom(p: Poll) {
 /** Le nom d'un réseau, en pastille — employé par l'en-tête de A08. */
 export function communityBadge(c: CommunityPublic): { readonly i: string; readonly bg: string } {
   return {
-    i: c.logoUrl === null ? initials(c.name) : '',
-    bg: fondImage(c.logoUrl, tint(c.slug)),
+    i: logoDe(c) === null ? initials(c.name) : '',
+    bg: fondLogo(c),
   };
 }
 
@@ -742,7 +776,7 @@ export function enteteReseauFrom(
     monRole: role === null ? '' : ROLE[role],
     visibilite: VISIBILITE[c.visibility],
     couverture: c.coverUrl === null ? null : urlMedia(c.coverUrl),
-    logo: c.logoUrl === null ? null : urlMedia(c.logoUrl),
+    logo: logoDe(c),
     /** NULLABLE côté serveur : les réseaux automatiques de ville et de pays n'en ont pas. */
     description: c.description ?? '',
     /** Compté sur le texte même : `Array.from` pour ne pas couper un caractère combiné en deux. */

@@ -7,6 +7,7 @@ import { toutesLesVilles } from '../donnees';
 import { useDroit } from '../session-equipe';
 import { Bouton, C, Carte, Champ, Etiquette, Fenetre, FenetreMotif, Lecture, Message, Onglets, PanneauOnglet, Pastille, Selecteur, Titre, ZoneTexte, nombreFr, useCharge, useGeste } from '../ui';
 import { OngletListe, OngletPays } from './referentiels-listes';
+import { OngletTypesEntraide } from './types-entraide';
 
 /**
  * ╔════════════════════════════════════════════════════════════════════════════╗
@@ -37,13 +38,15 @@ function Statut({ v }: { readonly v: AdminCity }) {
   return <Pastille ton="terre">Bientôt</Pastille>;
 }
 
-type OngletRef = 'villes' | 'pays' | 'langues' | 'competences' | 'metiers';
+type OngletRef = 'villes' | 'pays' | 'langues' | 'competences' | 'metiers' | 'types-entraide';
 const ONGLETS_REF: readonly { id: OngletRef; libelle: string }[] = [
   { id: 'villes', libelle: 'Villes' },
   { id: 'pays', libelle: 'Pays' },
   { id: 'langues', libelle: 'Langues' },
   { id: 'competences', libelle: 'Compétences' },
   { id: 'metiers', libelle: 'Métiers' },
+  // Les types d'entraide vivaient dans le menu ; le porteur les veut ici, avec les autres listes de l'équipe.
+  { id: 'types-entraide', libelle: 'Types d’entraide' },
 ];
 
 /** Le référentiel complet : les villes (D08) et, à côté, pays, langues, compétences et métiers (02 §4.2). */
@@ -56,7 +59,7 @@ export function ContenuVilles() {
       <Titre titre="Référentiels" sous="Listes fermées : un membre les suggère, l’équipe les tient." />
       {barre}
       <PanneauOnglet base="referentiels" id={onglet}>
-        {onglet === 'pays' ? <OngletPays /> : <OngletListe liste={onglet} />}
+        {onglet === 'pays' ? <OngletPays /> : onglet === 'types-entraide' ? <OngletTypesEntraide /> : <OngletListe liste={onglet} />}
       </PanneauOnglet>
     </>
   );

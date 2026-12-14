@@ -1,35 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { adminStatsPointsSchema, okResponseSchema, stepDefinitionWriteSchema, type AdminStepDefinition } from '@app/shared';
+import { useState } from 'react';
+import { MAX_PAGE_LIMIT, adminGuidesResponseSchema, okResponseSchema, stepDefinitionWriteSchema, type AdminStepDefinition } from '@app/shared';
 import { staffApi } from '@/lib/api/index';
-import { Confirmation } from '../confirmation';
 import { toutesLesDefinitions } from '../donnees';
 import { useDroit } from '../session-equipe';
-import { Bandeau, Bouton, C, Carte, Champ, Colonnes, Etiquette, Fenetre, Interrupteur, Lecture, Message, Pastille, Selecteur, Titre, Vide, ZoneTexte, useCharge, useGeste } from '../ui';
+import { Bouton, C, Carte, Champ, Fenetre, Interrupteur, Lecture, Pastille, Selecteur, Titre, ZoneTexte, useCharge, useGeste } from '../ui';
 
 /**
  * ╔════════════════════════════════════════════════════════════════════════════╗
- * ║ AJOUT — D07 · LA BIBLIOTHÈQUE D'ÉTAPES ET SES STATISTIQUES (03 §2.1, 15 §5.2)║
+ * ║ AJOUT — D07 · LA BIBLIOTHÈQUE D'ÉTAPES (03 §2.1)                            ║
  * ╚════════════════════════════════════════════════════════════════════════════╝
  *
- * La maquette dessinait trois définitions (« 84 définitions »), un éditeur de gabarit
- * et une carte de statistiques (« 4,6 sem. », « 21 % », « Appliquer comme durée
- * indicative »). Tout vient maintenant des routes :
+ * Le tableau liste les définitions d'étape (`GET /journey-templates/step-definitions`, le total est celui du serveur).
+ * Cliquer une ligne ouvre l'ÉDITEUR DANS UNE FENÊTRE — avant, il s'affichait sous le tableau, hors de vue, à côté d'une
+ * carte de statistiques observées que le porteur a demandé de retirer. « + Nouvelle étape » ouvre la fenêtre de création.
  *
- *   · le tableau : `GET /journey-templates/step-definitions` (le total est celui du
- *     serveur, pas « 84 ») ;
- *   · l'éditeur : `PATCH /step-definitions/:id` — description, gabarit de blocage,
- *     checklist (un libellé par ligne, jamais un document : 03 §3.3), message de risque,
- *     durée indicative, jalon, risque, cible du bouton « Je suis bloqué » ;
- *   · les statistiques OBSERVÉES : `GET /stats/steps` et `/stats/blockers` (agrégés,
- *     jamais nominatifs — 15 §5.3), par définition. Le délai est en JOURS côté serveur ;
- *     l'écran l'écrit en semaines comme la maquette quand il dépasse sept jours.
- *   · « Appliquer comme durée indicative » écrit le délai médian dans
- *     `default_duration_days` : c'est la proposition de §5.2, tracée.
- *
- * Les statistiques ne sont JAMAIS montrées aux membres (règle dure 15 §5.2) : cet écran
- * est dans l'application d'équipe, derrière la session d'équipe.
+ * L'éditeur écrit `PATCH /step-definitions/:id` : nom, description, gabarit de blocage, checklist (un libellé par
+ * ligne, jamais un document : 03 §3.3), message de risque, durée indicative, jalon, risque, cible du bouton « Je suis
+ * bloqué », et LE GUIDE LIÉ — c'est lui que le membre ouvre depuis l'étape. Le porteur : « On ne peut pas ajouter les
+ * différents guides aux étapes ? Il faut permettre l'ajout de guide, surtout par l'administrateur. » La route
+ * l'acceptait déjà (`guideId`) ; l'écran n'avait aucun sélecteur.
  */
 
 const CATEGORIES = [
@@ -52,31 +43,39 @@ function duree(jours: number | null): string {
   return jours >= 14 ? `${String(Math.round((jours / 7) * 10) / 10).replace('.', ',')} sem.` : `${jours} j`;
 }
 
+/** Les guides PUBLIÉS, en suivant le curseur : ce sont les seuls qu'un membre peut ouvrir depuis une étape. */
+async function guidesPublies(): Promise<readonly { readonly id: string; readonly title: string }[]> {
+  const out: { id: string; title: string }[] = [];
+  let cursor: string | null = null;
+  for (let i = 0; i < 10; i += 1) {
+    const chemin: string = `/guides?status=PUBLISHED&limit=${MAX_PAGE_LIMIT}${cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`}`;
+    const page = await staffApi.get(chemin, adminGuidesResponseSchema);
+    out.push(...page.items.map((g) => ({ id: g.id, title: g.title })));
+    if (page.nextCursor === null) break;
+    cursor = page.nextCursor;
+  }
+  return out;
+}
+
+/** L'identifiant du guide lié : la réponse le porte (`passthrough`), son type ne le déclare pas. */
+const guideIdDe = (d: AdminStepDefinition): string => String((d as { guideId?: string | null }).guideId ?? '');
+
 export function ContenuEtapes() {
   const peut = useDroit('content');
   const liste = useCharge(() => toutesLesDefinitions(), 'defs');
-  const stats = useCharge(async () => {
-    const [etapes, blocages] = await Promise.all([
-      staffApi.get('/stats/steps', adminStatsPointsSchema),
-      staffApi.get('/stats/blockers', adminStatsPointsSchema),
-    ]);
-    return [...etapes.items, ...blocages.items];
-  }, 'stats');
-  const [sel, setSel] = useState<string | null>(null);
+  const guides = useCharge(() => guidesPublies(), 'guides-publies');
+  const [edite, setEdite] = useState<string | null>(null);
   const [creer, setCreer] = useState(false);
 
-  useEffect(() => {
-    if (sel === null && liste.etat.phase === 'pret') setSel(liste.etat.donnees[0]?.id ?? null);
-  }, [sel, liste.etat]);
-
   return (
-    <>
-      <Lecture etat={liste.etat} recharger={liste.recharger}>
-        {(defs) => (
+    <Lecture etat={liste.etat} recharger={liste.recharger}>
+      {(defs) => {
+        const def = edite === null ? null : (defs.find((d) => d.id === edite) ?? null);
+        return (
           <>
             <Titre
               titre="Bibliothèque d’étapes"
-              sous={`${defs.length} définition${defs.length > 1 ? 's' : ''}`}
+              sous={`${defs.length} définition${defs.length > 1 ? 's' : ''} · cliquez une étape pour la modifier`}
               action={
                 <Bouton ton="principal" disabled={!peut} titre={peut ? undefined : 'Réservé : contenu'} onClick={() => setCreer(true)}>
                   + Nouvelle étape
@@ -97,13 +96,20 @@ export function ContenuEtapes() {
                   </thead>
                   <tbody>
                     {defs.map((d) => (
-                      <tr
-                        key={d.id}
-                        onClick={() => setSel(d.id)}
-                        aria-selected={d.id === sel}
-                        style={{ borderTop: `1px solid ${C.traitLeger}`, cursor: 'pointer', background: d.id === sel ? C.fond : '#fff' }}
-                      >
-                        <td style={{ padding: '10px 14px', fontWeight: 700 }}>{d.code}</td>
+                      <tr key={d.id} onClick={() => setEdite(d.id)} style={{ borderTop: `1px solid ${C.traitLeger}`, cursor: 'pointer', background: '#fff' }}>
+                        <td style={{ padding: '10px 14px', fontWeight: 700 }}>
+                          <button
+                            type="button"
+                            data-etape-modifier={d.code}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEdite(d.id);
+                            }}
+                            style={{ border: 'none', background: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: 'inherit', cursor: 'pointer', textAlign: 'left' }}
+                          >
+                            {d.code}
+                          </button>
+                        </td>
                         <td style={{ padding: '10px 14px' }}>{d.nameFr}</td>
                         <td data-etiquette="Catégorie" style={{ padding: '10px 14px' }}>{libCat(d.category)}</td>
                         <td data-etiquette="Durée" style={{ padding: '10px 14px' }}>{duree(d.defaultDurationDays)}</td>
@@ -117,42 +123,56 @@ export function ContenuEtapes() {
                 </table>
               </div>
             </Carte>
-            {sel === null ? null : (
-              <Editeur
-                key={sel}
-                def={defs.find((d) => d.id === sel) ?? null}
-                peut={peut}
-                points={stats.etat.phase === 'pret' ? stats.etat.donnees : null}
-                onChange={liste.recharger}
-              />
-            )}
-            <Creation ouverte={creer} onFermer={() => setCreer(false)} onFait={(id) => { setCreer(false); setSel(id); liste.recharger(); }} />
+            <Fenetre ouverte={def !== null} titre={def === null ? 'Étape' : `Modifier · ${def.code}`} onFermer={() => setEdite(null)} large>
+              {def === null ? null : (
+                <Editeur
+                  key={def.id}
+                  def={def}
+                  peut={peut}
+                  guides={guides.etat.phase === 'pret' ? guides.etat.donnees : []}
+                  onFermer={() => setEdite(null)}
+                  onChange={liste.recharger}
+                />
+              )}
+            </Fenetre>
+            <Creation
+              ouverte={creer}
+              guides={guides.etat.phase === 'pret' ? guides.etat.donnees : []}
+              onFermer={() => setCreer(false)}
+              onFait={() => {
+                setCreer(false);
+                liste.recharger();
+              }}
+            />
           </>
-        )}
-      </Lecture>
-    </>
+        );
+      }}
+    </Lecture>
   );
 }
 
-function Editeur({ def, peut, points, onChange }: { readonly def: AdminStepDefinition | null; readonly peut: boolean; readonly points: readonly { metric: string; dimension: string; value: number }[] | null; readonly onChange: () => void }) {
-  const geste = useGeste();
-  const [nom, setNom] = useState(def?.nameFr ?? '');
-  const [description, setDescription] = useState(def?.description ?? '');
-  const [gabarit, setGabarit] = useState(def?.blockerTemplate ?? '');
-  const [checklist, setChecklist] = useState((def?.documentChecklist ?? []).join('\n'));
-  const [message, setMessage] = useState(def?.riskMessage ?? '');
-  const [dureeJ, setDureeJ] = useState(def?.defaultDurationDays === null || def === null ? '' : String(def.defaultDurationDays));
-  const [jalon, setJalon] = useState(def?.isMajorMilestone ?? false);
-  const [risque, setRisque] = useState(def?.isRisky ?? false);
-  const [categorie, setCategorie] = useState(def?.category ?? 'ARRIVAL');
-  const [cible, setCible] = useState(def?.blockerTarget ?? 'NONE');
-  if (def === null) return null;
+type Guides = readonly { readonly id: string; readonly title: string }[];
 
-  const lire = (metric: string) => points?.find((p) => p.metric === metric && p.dimension === def.id)?.value ?? null;
-  const mediane = lire('stats.step.median_days');
-  const effectif = lire('stats.step.effectif');
-  const blocage = lire('stats.step.blocker_ratio');
-  const sautees = lire('stats.step.skipped');
+/** « Aucun (guide à venir) » + les guides publiés — et le guide actuel même s'il n'est plus publié, pour ne pas le perdre. */
+function optionsGuides(guides: Guides, actuel: string): readonly { valeur: string; libelle: string }[] {
+  const options = [{ valeur: '', libelle: 'Aucun — « guide à venir »' }, ...guides.map((g) => ({ valeur: g.id, libelle: g.title }))];
+  if (actuel !== '' && !guides.some((g) => g.id === actuel)) options.push({ valeur: actuel, libelle: 'Guide actuel (non publié)' });
+  return options;
+}
+
+function Editeur({ def, peut, guides, onFermer, onChange }: { readonly def: AdminStepDefinition; readonly peut: boolean; readonly guides: Guides; readonly onFermer: () => void; readonly onChange: () => void }) {
+  const geste = useGeste();
+  const [nom, setNom] = useState(def.nameFr);
+  const [description, setDescription] = useState(def.description ?? '');
+  const [gabarit, setGabarit] = useState(def.blockerTemplate ?? '');
+  const [checklist, setChecklist] = useState(def.documentChecklist.join('\n'));
+  const [message, setMessage] = useState(def.riskMessage ?? '');
+  const [dureeJ, setDureeJ] = useState(def.defaultDurationDays === null ? '' : String(def.defaultDurationDays));
+  const [jalon, setJalon] = useState(def.isMajorMilestone);
+  const [risque, setRisque] = useState(def.isRisky);
+  const [categorie, setCategorie] = useState(def.category);
+  const [cible, setCible] = useState(def.blockerTarget);
+  const [guide, setGuide] = useState(guideIdDe(def));
 
   const enregistrer = async () => {
     const d = dureeJ.trim() === '' ? null : Number(dureeJ);
@@ -167,107 +187,75 @@ function Editeur({ def, peut, points, onChange }: { readonly def: AdminStepDefin
       isRisky: risque,
       riskMessage: message.trim() === '' ? null : message.trim(),
       documentChecklist: checklist.split('\n').map((l) => l.trim()).filter((l) => l.length > 0),
+      guideId: guide === '' ? null : guide,
     };
     const ok = await geste.lancer(() => staffApi.patch(`/journey-templates/step-definitions/${def.id}`, okResponseSchema, { body: corps }), 'Étape enregistrée.');
-    if (ok) onChange();
-  };
-  const [application, setApplication] = useState(false);
-  const appliquer = async () => {
-    if (mediane === null) return;
-    const jours = Math.max(1, Math.round(mediane));
-    const ok = await geste.lancer(() => staffApi.patch(`/journey-templates/step-definitions/${def.id}`, okResponseSchema, { body: { defaultDurationDays: jours } }), `Durée indicative fixée à ${jours} jours.`);
     if (ok) {
-      setDureeJ(String(jours));
       onChange();
+      onFermer();
     }
   };
 
   return (
-    <Colonnes gabarit="minmax(0,1.5fr) minmax(0,1fr)">
-      <Carte style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <Etiquette>Éditeur · {def.code}</Etiquette>
-        <Champ libelle="Nom" valeur={nom} onChange={setNom} disabled={!peut} />
-        <ZoneTexte libelle="Description" valeur={description} onChange={setDescription} lignes={2} disabled={!peut} />
-        <ZoneTexte libelle="Gabarit du message « Je suis bloqué » ({etape} {parcours} {ville} {echeance})" valeur={gabarit} onChange={setGabarit} lignes={2} disabled={!peut} />
-        <ZoneTexte libelle="Checklist de documents (un libellé par ligne — aucun document n’est stocké)" valeur={checklist} onChange={setChecklist} lignes={3} disabled={!peut} />
-        <ZoneTexte libelle="Message de risque" valeur={message} onChange={setMessage} lignes={2} disabled={!peut} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
-          <Champ libelle="Durée indicative (jours)" valeur={dureeJ} onChange={(v) => setDureeJ(v.replace(/\D/g, ''))} inputMode="numeric" disabled={!peut} />
-          <Selecteur libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={CATEGORIES} disabled={!peut} />
-          <Selecteur libelle="Cible du bouton « bloqué »" valeur={cible} onChange={setCible} options={CIBLES} disabled={!peut} />
-        </div>
-        <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', fontSize: '13.5px', fontWeight: 700 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            Jalon majeur <Interrupteur actif={jalon} onChange={setJalon} libelle="Jalon majeur" disabled={!peut} />
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            À risque <Interrupteur actif={risque} onChange={setRisque} libelle="À risque" disabled={!peut} />
-          </span>
-        </div>
-        <Message message={geste.message} />
-        <div>
-          <Bouton ton="principal" disabled={!peut || geste.occupe || nom.trim() === ''} onClick={() => void enregistrer()}>
-            Enregistrer
-          </Bouton>
-        </div>
-      </Carte>
-      <Carte style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <Etiquette>Statistiques observées</Etiquette>
-        {points === null ? (
-          <Vide>Statistiques non disponibles.</Vide>
-        ) : mediane === null && blocage === null ? (
-          <Bandeau>Pas encore assez de parcours passés par cette étape : les statistiques sont recalculées chaque semaine.</Bandeau>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: '10px' }}>
-            <div style={{ border: `1px solid ${C.trait}`, borderRadius: '16px', padding: '12px' }}>
-              <div style={{ fontSize: '22px', fontWeight: 800 }}>{mediane === null ? '—' : duree(Math.round(mediane))}</div>
-              <div style={{ fontSize: '11.5px', color: C.gris }}>délai réel médian{effectif === null ? '' : ` · ${effectif} parcours`}</div>
-            </div>
-            <div style={{ background: C.terrePale, borderRadius: '16px', padding: '12px' }}>
-              <div style={{ fontSize: '22px', fontWeight: 800, color: C.terre }}>{blocage === null ? '—' : `${Math.round(blocage * 100)} %`}</div>
-              <div style={{ fontSize: '11.5px', color: C.gris }}>taux de blocage</div>
-            </div>
-          </div>
-        )}
-        {sautees === null ? null : <div style={{ fontSize: '12.5px', color: C.gris }}>{sautees} étape{sautees > 1 ? 's' : ''} sautée{sautees > 1 ? 's' : ''} par les membres{sautees > 3 ? ' : à rendre optionnelle ?' : '.'}</div>}
-        <Bouton ton="principal" plein disabled={!peut || mediane === null || geste.occupe} onClick={() => { geste.effacer(); setApplication(true); }}>
-          Appliquer comme durée indicative
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <Champ libelle="Nom" valeur={nom} onChange={setNom} disabled={!peut} />
+      <ZoneTexte libelle="Description" valeur={description} onChange={setDescription} lignes={2} disabled={!peut} />
+      <Selecteur
+        libelle="Guide lié (celui que le membre ouvre depuis l’étape)"
+        valeur={guide}
+        onChange={setGuide}
+        options={optionsGuides(guides, guide)}
+        disabled={!peut}
+      />
+      <ZoneTexte libelle="Gabarit du message « Je suis bloqué » ({etape} {parcours} {ville} {echeance})" valeur={gabarit} onChange={setGabarit} lignes={2} disabled={!peut} />
+      <ZoneTexte libelle="Checklist de documents (un libellé par ligne — aucun document n’est stocké)" valeur={checklist} onChange={setChecklist} lignes={3} disabled={!peut} />
+      <ZoneTexte libelle="Message de risque" valeur={message} onChange={setMessage} lignes={2} disabled={!peut} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
+        <Champ libelle="Durée indicative (jours)" valeur={dureeJ} onChange={(v) => setDureeJ(v.replace(/\D/g, ''))} inputMode="numeric" disabled={!peut} />
+        <Selecteur libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={CATEGORIES} disabled={!peut} />
+        <Selecteur libelle="Cible du bouton « bloqué »" valeur={cible} onChange={setCible} options={CIBLES} disabled={!peut} />
+      </div>
+      <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', fontSize: '13.5px', fontWeight: 700 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          Jalon majeur <Interrupteur actif={jalon} onChange={setJalon} libelle="Jalon majeur" disabled={!peut} />
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          À risque <Interrupteur actif={risque} onChange={setRisque} libelle="À risque" disabled={!peut} />
+        </span>
+      </div>
+      <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+        <Bouton onClick={onFermer}>Annuler</Bouton>
+        <Bouton ton="principal" disabled={!peut || geste.occupe || nom.trim() === ''} onClick={() => void enregistrer()}>
+          Enregistrer
         </Bouton>
-        <Confirmation
-          ouverte={application}
-          titre="Appliquer la durée indicative"
-          consigne={`La durée indicative de « ${def?.nameFr ?? 'cette étape'} » devient ${mediane === null ? '…' : `${Math.max(1, Math.round(mediane))} jours`} : les membres la voient sur leurs parcours. L’action est tracée.`}
-          libelle="Appliquer"
-          onConfirmer={() => void appliquer().then(() => setApplication(false))}
-          onFermer={() => setApplication(false)}
-          occupe={geste.occupe}
-          message={geste.message}
-        />
-      </Carte>
-    </Colonnes>
+      </div>
+    </div>
   );
 }
 
-function Creation({ ouverte, onFermer, onFait }: { readonly ouverte: boolean; readonly onFermer: () => void; readonly onFait: (id: string) => void }) {
+function Creation({ ouverte, guides, onFermer, onFait }: { readonly ouverte: boolean; readonly guides: Guides; readonly onFermer: () => void; readonly onFait: () => void }) {
   const [code, setCode] = useState('');
   const [nom, setNom] = useState('');
   const [categorie, setCategorie] = useState('ARRIVAL');
+  const [guide, setGuide] = useState('');
   const geste = useGeste();
   const creer = async () => {
-    const corps = stepDefinitionWriteSchema.safeParse({ code: code.trim().toUpperCase(), nameFr: nom.trim(), category: categorie });
+    const corps = stepDefinitionWriteSchema.safeParse({
+      code: code.trim().toUpperCase(),
+      nameFr: nom.trim(),
+      category: categorie,
+      ...(guide === '' ? {} : { guideId: guide }),
+    });
     if (!corps.success) {
       geste.prevenir('Le code s’écrit en majuscules, chiffres et soulignés (p. ex. OUVRIR_COMPTE).');
       return;
     }
-    let id = '';
-    const ok = await geste.lancer(async () => {
-      const r = await staffApi.post('/journey-templates/step-definitions', okResponseSchema, { body: corps.data });
-      id = String((r as { id?: string }).id ?? '');
-    });
+    const ok = await geste.lancer(() => staffApi.post('/journey-templates/step-definitions', okResponseSchema, { body: corps.data }), 'Étape créée.');
     if (ok) {
       setCode('');
       setNom('');
-      onFait(id);
+      setGuide('');
+      onFait();
     }
   };
   return (
@@ -275,7 +263,7 @@ function Creation({ ouverte, onFermer, onFait }: { readonly ouverte: boolean; re
       <Champ libelle="Code (majuscules et soulignés)" valeur={code} onChange={setCode} />
       <Champ libelle="Nom" valeur={nom} onChange={setNom} />
       <Selecteur libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={CATEGORIES} />
-      <Message message={geste.message} />
+      <Selecteur libelle="Guide lié (facultatif)" valeur={guide} onChange={setGuide} options={optionsGuides(guides, '')} />
       <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
         <Bouton onClick={onFermer}>Annuler</Bouton>
         <Bouton ton="principal" disabled={geste.occupe || code.trim() === '' || nom.trim() === ''} onClick={() => void creer()}>

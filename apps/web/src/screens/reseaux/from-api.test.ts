@@ -18,6 +18,7 @@ import {
   countersAreVisible,
   discoversFrom,
   inviteeFrom,
+  logoDe,
   myNetsFrom,
   pinnedRowsFrom,
   photosPartageesFrom,
@@ -304,15 +305,35 @@ describe('les convertisseurs posent toutes les prises que le JSX transcodé lit'
      * fait au premier jet.
      */
     const cartes = myNetsFrom(liste.mine);
-    for (const c of cartes) {
+    for (const [rang, c] of cartes.entries()) {
       expect(c.name).not.toContain('null');
       expect(c.members).not.toContain('null');
-      expect(c.i.length).toBeGreaterThan(0);
-      expect(c.bg.startsWith('#')).toBe(true);
+      // Un réseau de pays sans logo montre son DRAPEAU : pas d'initiales, un fond d'image.
+      const photo = logoDe(liste.mine[rang]!);
+      if (photo === null) {
+        expect(c.i.length).toBeGreaterThan(0);
+        expect(c.bg.startsWith('#')).toBe(true);
+      } else {
+        expect(c.i).toBe('');
+        expect(c.bg).toContain(photo);
+      }
     }
     // Et le SINGULIER est respecté : « 1 membre », jamais « 1 membres ».
     const seul = cartes.find((c) => c.members.startsWith('1 '));
     expect(seul?.members).toBe('1 membre');
+  });
+
+  it('un réseau de pays sans logo prend le DRAPEAU de son pays ; un logo posé l’emporte', () => {
+    expect(logoDe({ kind: 'COUNTRY', slug: 'pays-bj', logoUrl: null })).toBe('/flags/bj.svg');
+    // Une ville ou un réseau d'intérêt n'ont pas de drapeau : leurs initiales.
+    expect(logoDe({ kind: 'CITY', slug: 'cotonou', logoUrl: null })).toBeNull();
+    expect(logoDe({ kind: 'INTEREST', slug: 'pays-bj', logoUrl: null })).toBeNull();
+    // Une adresse de pays qui n'a pas la forme `pays-<iso2>` ne fabrique pas de chemin.
+    expect(logoDe({ kind: 'COUNTRY', slug: 'pays-benin', logoUrl: null })).toBeNull();
+    // Le logo de la modération l'emporte.
+    expect(logoDe({ kind: 'COUNTRY', slug: 'pays-bj', logoUrl: '/media/abc.png' })).toBe(
+      urlMedia('/media/abc.png'),
+    );
   });
 
   it('la couleur d’un réseau est STABLE — le même réseau garde la sienne', () => {

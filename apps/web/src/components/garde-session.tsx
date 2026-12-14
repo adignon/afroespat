@@ -2,10 +2,12 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { hasAccessToken, resumeSession } from '@/lib/api/index';
+import { fetchMe, hasAccessToken, resumeSession } from '@/lib/api/index';
+import { cheminOnboarding } from '@/screens/onboarding/resume';
 import { attendreSession, surSessionMorte } from '@/lib/api/session';
 import { adresseConnexion } from '@/lib/suite-connexion';
 import { BandeauAnnonce } from './bandeau-annonce';
+import { BandeauVerification } from './bandeau-verification';
 import { FenetreConsentement } from './fenetre-consentement';
 
 /**
@@ -115,6 +117,29 @@ export function GardeSession({ children }: { readonly children: React.ReactNode 
   }, [router]);
 
   /**
+   * ── L'ONBOARDING INACHEVÉ REPREND, OÙ QUE LE MEMBRE ATTERRISSE ─────────────
+   *
+   * Un membre qui a validé son code puis fermé l'onglet a une session valide mais ni nom, ni
+   * objectif. Revenu par l'accueil public ou un lien, il arrivait dans l'application vide. Dès
+   * que la session est tranchée, on lit `/me` (en cache le plus souvent) et on le ramène à
+   * l'écran où il s'était arrêté. Une erreur de lecture ne bloque rien : l'API reste le juge.
+   */
+  useEffect(() => {
+    if (!tranchee) return;
+    let vivant = true;
+    void fetchMe()
+      .then((me) => {
+        if (!vivant || me.onboarding.complete || renvoye.current) return;
+        renvoye.current = true;
+        router.replace(cheminOnboarding(me.onboarding.step));
+      })
+      .catch(() => undefined);
+    return () => {
+      vivant = false;
+    };
+  }, [tranchee, router]);
+
+  /**
    * Deux ajouts du lot « contenu légal », posés ICI parce que c'est le seul endroit où l'on
    * sait qu'une session existe : le bandeau d'annonce d'équipe (15 §4.2) et la fenêtre qui
    * redemande le consentement quand un document légal change (01 §2.10). Ni l'un ni l'autre
@@ -123,6 +148,7 @@ export function GardeSession({ children }: { readonly children: React.ReactNode 
   return (
     <>
       {tranchee ? <BandeauAnnonce /> : null}
+      {tranchee ? <BandeauVerification /> : null}
       {children}
       {tranchee ? <FenetreConsentement /> : null}
     </>

@@ -225,6 +225,17 @@ export async function connecter(
     throw new Error(`PATCH /me/profile ${patchProfil.status()} : ${await patchProfil.text()}`);
   }
 
+  /**
+   * L'ONBOARDING EST TERMINÉ. L'application renvoie un membre dont l'inscription est
+   * inachevée vers l'écran où il s'était arrêté (`GardeSession`) : sans cela, chaque spec
+   * qui ouvre une page de l'application atterrirait sur `/bienvenue/…`. Nom, pseudo et ville
+   * sont posés plus haut, ce qui est exactement ce que les écrans 3 et 5 exigent du serveur.
+   */
+  for (const step of [2, 3, 4, 5, 6]) {
+    const avance = await request.post(`${API}/me/onboarding`, { headers: auth, data: { step } });
+    if (!avance.ok()) throw new Error(`POST /me/onboarding ${step} ${avance.status()} : ${await avance.text()}`);
+  }
+
   const me = await request.get(`${API}/me`, { headers: auth });
   const moi = (await me.json()) as {
     user: { id: string; handle: string; displayName: string };

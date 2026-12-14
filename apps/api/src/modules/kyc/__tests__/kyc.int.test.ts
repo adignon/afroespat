@@ -236,6 +236,24 @@ describe('vérification d’identité (01 §2.3, §2.4, §4.3)', () => {
     expect(hours).toBeLessThan(ACCOUNT_LIMITS.kycSessionExpiryHours + 1);
   });
 
+  it('nomme l’échec du fournisseur (502) et ne consomme aucun essai', async () => {
+    const me = await signIn(nextPhone());
+    const fournisseur = app.get<FakeKycProvider>(KYC_PROVIDER);
+    const original = fournisseur.createSession.bind(fournisseur);
+    fournisseur.createSession = () => Promise.reject(new Error('Didit : HTTP 403 — workflow introuvable'));
+    try {
+      const response = await request(httpServer(app))
+        .post('/v1/me/kyc/session')
+        .set('authorization', `Bearer ${me.accessToken}`)
+        .expect(502);
+      expect((response.body as ErrorBody).error.code).toBe('KYC_SESSION_FAILED');
+    } finally {
+      fournisseur.createSession = original;
+    }
+    // Aucune ligne n'a été écrite : la limite de 3 essais sur 30 jours n'est pas entamée.
+    expect(await prisma.kycVerification.count({ where: { userId: me.userId } })).toBe(0);
+  });
+
   it('refuse une seconde vérification quand l’identité est déjà approuvée', async () => {
     const me = await signIn(nextPhone());
     await approve(me.userId);

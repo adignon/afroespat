@@ -133,6 +133,20 @@ html[data-annonce] header {
 }
 
 /*
+ * Alerte permanente de vérification (components/bandeau-verification.tsx) : même mécanisme que l'annonce. Les deux
+ * peuvent coexister : la barre descend alors de 96 px, et l'alerte se cale sous l'annonce.
+ */
+html[data-verification] header {
+  top: 48px !important;
+}
+html[data-annonce][data-verification] header {
+  top: 96px !important;
+}
+html[data-annonce] [data-bandeau-verification] {
+  top: 48px !important;
+}
+
+/*
  * ── LE RETOUR DES BOUTONS D'ACTION (components/retour-boutons.tsx) ───────
  *
  * APPUYÉ : le bouton s'assombrit et s'enfonce pendant le clic, même quand sa couleur est écrite en ligne
@@ -277,7 +291,7 @@ header[data-entete-globale] {
   }
 }
 .voile-rail {
-  display: none;
+  display: none !important;
   flex-direction: column;
   gap: 14px;
   width: 248px;
@@ -341,7 +355,7 @@ header[data-entete-globale] {
   gap: 14px;
 }
 .voile-lateral {
-  display: none;
+  display: none !important;
   width: 320px;
   flex-direction: column;
   gap: 14px;
@@ -557,4 +571,9 @@ header[data-entete-globale] {
  */
 [data-frame='mobile'] {
   overflow-x: clip;
+}
+
+/* La barre d onglets globale cède la place à celle qu un cadre dessine déjà (voir components/navigation/barre-onglets-mobile.tsx). */
+body:has([data-barre-onglets]) .barre-onglets-globale {
+  display: none !important;
 }

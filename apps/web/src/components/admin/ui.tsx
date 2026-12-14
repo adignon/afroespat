@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { displayMessageFor } from '@/lib/api/index';
+import { notifyError, notifySuccess } from '@/components/notifications';
 
 /**
  * ╔════════════════════════════════════════════════════════════════════════════╗
@@ -564,17 +565,21 @@ export function Lecture<T>({
  */
 export function useGeste() {
   const [occupe, setOccupe] = useState(false);
-  const [message, setMessage] = useState<{ ton: 'info' | 'attention'; texte: string } | null>(null);
+  /**
+   * LE RÉSULTAT D'UN GESTE SE DIT PAR NOTIFICATION (`react-hot-toast`, `components/notifications.tsx`), comme côté
+   * membre — le porteur : « utilise react-hot-toast dans tout le projet et l'administration ». `message` reste dans le
+   * retour pour que les écrans n'aient pas à changer, mais il est toujours nul : plus aucun bandeau n'est dessiné.
+   */
+  const message: { ton: 'info' | 'attention'; texte: string } | null = null;
 
   const lancer = useCallback(async (fn: () => Promise<unknown>, succes?: string): Promise<boolean> => {
     setOccupe(true);
-    setMessage(null);
     try {
       await fn();
-      if (succes !== undefined) setMessage({ ton: 'info', texte: succes });
+      if (succes !== undefined) notifySuccess(succes);
       return true;
     } catch (erreur) {
-      setMessage({ ton: 'attention', texte: displayMessageFor(erreur) });
+      notifyError(displayMessageFor(erreur));
       return false;
     } finally {
       setOccupe(false);
@@ -587,20 +592,29 @@ export function useGeste() {
    * remplaçait le texte par « Une erreur est survenue » — l'équipe ne savait pas quel champ
    * corriger. Relevé au navigateur sur D13.)
    */
-  const prevenir = useCallback((texte: string) => setMessage({ ton: 'attention', texte }), []);
+  const prevenir = useCallback((texte: string) => {
+    notifyError(texte);
+  }, []);
 
-  const annoncer = useCallback((texte: string) => setMessage({ ton: 'info', texte }), []);
+  const annoncer = useCallback((texte: string) => {
+    notifySuccess(texte);
+  }, []);
 
-  return { occupe, message, lancer, prevenir, annoncer, effacer: () => setMessage(null) };
+  return {
+    occupe,
+    message,
+    lancer,
+    prevenir,
+    annoncer,
+    effacer: () => {
+      /* Une notification se retire seule : rien à effacer. */
+    },
+  };
 }
 
-export function Message({ message }: { readonly message: { ton: 'info' | 'attention'; texte: string } | null }) {
-  if (message === null) return null;
-  return (
-    <Bandeau ton={message.ton} role={message.ton === 'info' ? 'status' : 'alert'}>
-      {message.texte}
-    </Bandeau>
-  );
+/** Conservé pour les écrans qui le posent encore : le résultat passe par les notifications, ce composant ne dessine rien. */
+export function Message(_props: { readonly message: { ton: 'info' | 'attention'; texte: string } | null }) {
+  return null;
 }
 
 /** La date, dans les mots du produit : « 26/09 10:42 ». */

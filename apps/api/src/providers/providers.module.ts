@@ -121,7 +121,7 @@ const env = loadEnv();
           apiKey: env.DIDIT_API_KEY as string,
           workflowId: env.DIDIT_WORKFLOW_ID as string,
           baseUrl: env.DIDIT_BASE_URL,
-          callbackUrl: `${env.WEB_ORIGIN}/profil`,
+          callbackUrl: `${env.WEB_ORIGIN}/compte/verification`,
         }),
     }),
     // Paiement : HORS PÉRIMÈTRE. Aucune implémentation réelle → toute valeur ≠ fake échoue.

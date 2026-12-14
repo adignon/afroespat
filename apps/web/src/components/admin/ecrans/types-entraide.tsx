@@ -8,7 +8,7 @@ import {
 } from '@app/shared';
 import { staffApi } from '@/lib/api/index';
 import { useDroit } from '../session-equipe';
-import { Bouton, C, Carte, Champ, Interrupteur, Lecture, Message, Titre, Vide, useCharge, useGeste } from '../ui';
+import { Bouton, C, Carte, Champ, Interrupteur, Lecture, Vide, useCharge, useGeste } from '../ui';
 
 /**
  * LES TYPES D'ENTRAIDE, DÉFINIS PAR L'ÉQUIPE (`/v1/admin/help-types`).
@@ -17,7 +17,7 @@ import { Bouton, C, Carte, Champ, Interrupteur, Lecture, Message, Titre, Vide, u
  * l'application des membres via `GET /help/types`. Un type utilisé par des demandes
  * ou des profils n'est pas supprimable : on le désactive.
  */
-export function ContenuTypesEntraide() {
+export function OngletTypesEntraide() {
   const peutEcrire = useDroit('content');
   const { etat, recharger } = useCharge(() => staffApi.get('/help-types', helpTypesResponseSchema), 'types');
   const geste = useGeste();
@@ -69,11 +69,9 @@ export function ContenuTypesEntraide() {
 
   return (
     <>
-      <Titre
-        titre="Types d’entraide"
-        sous="Les types proposés dans le fil, le composeur et le profil, dans l’ordre ci-dessous."
-      />
-      <Message message={geste.message} />
+      <div style={{ fontSize: '13px', color: C.gris, lineHeight: 1.5 }}>
+        Les types proposés dans le fil, le composeur et le profil, dans l’ordre ci-dessous. Un type déjà utilisé ne se supprime pas : on le désactive.
+      </div>
       <Lecture etat={etat} recharger={recharger}>
         {(d) =>
           d.items.length === 0 ? (

@@ -126,6 +126,8 @@ export const adminTemplatesResponseSchema = z.object({
         id: z.string(),
         code: z.string(),
         nameFr: z.string(),
+        description: nullableStr,
+        targetPhase: z.string(),
         isActive: z.boolean(),
         versions: z.array(
           z
@@ -135,6 +137,7 @@ export const adminTemplatesResponseSchema = z.object({
               status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']),
               originCountry: nullableStr,
               changelog: nullableStr,
+              updatedAt: z.string(),
               stepCount: z.number(),
               journeyCount: z.number(),
             })

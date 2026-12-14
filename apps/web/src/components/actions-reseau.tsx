@@ -214,6 +214,13 @@ export function ActionsReseau({
   }
 
   // ── Membre : « Options », et « Gérer » à côté pour l'équipe ───────────────────
+  /**
+   * SUR TÉLÉPHONE, LE MEMBRE N'A PAS DE BOUTON « OPTIONS » : le rond « ··· » du coin haut
+   * droit ouvre déjà ce menu (sourdine, quitter, et « Gérer » pour l'équipe). Le porteur :
+   * « ça affiche un bouton "Options". C'est pas ça déjà les trois points en haut ? » — le
+   * même menu deux fois sur un écran de 390 px. Le passant garde « Rejoindre » (plus haut).
+   */
+  if (mobile) return null;
   return (
     <>
       <span style={{ position: 'relative', display: 'flex', ...(mobile ? { flex: '1' } : {}) }}>

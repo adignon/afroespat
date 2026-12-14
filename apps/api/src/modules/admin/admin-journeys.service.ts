@@ -190,6 +190,26 @@ export class AdminJourneysService {
     return { id };
   }
 
+  /**
+   * Supprime un type de parcours — et ses versions, étapes et dépendances (cascade en base).
+   *
+   * REFUSÉ tant qu'un parcours de membre repose sur l'une de ses versions : `journeys.template_version_id` est en
+   * `Restrict`, et la règle 03 §2.2 veut que les parcours en cours restent figés sur leur version. Le refus est dit
+   * (409 `TEMPLATE_IN_USE`, avec le nombre) plutôt que laissé à la base ; la voie du type déjà suivi est la
+   * désactivation (`isActive: false`), qui ne le propose plus.
+   */
+  async deleteTemplate(staff: StaffUser, id: string) {
+    const template = await this.prisma.journeyTemplate.findUnique({ where: { id }, select: { id: true, code: true } });
+    if (template === null) throw ApiError.notFound();
+    const suivis = await this.prisma.journey.count({ where: { templateVersion: { templateId: id } } });
+    if (suivis > 0) fail('TEMPLATE_IN_USE', { journeys: suivis });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.journeyTemplate.delete({ where: { id } });
+      await this.record(tx, staff, ACTIONS.templateDeleted, 'journey_template', id, { code: template.code });
+    });
+    return { id };
+  }
+
   // ── Bibliothèque d'étapes ─────────────────────────────────────────────────
 
   async listStepDefinitions(query: { cursor?: string | undefined; limit: number }): Promise<Page<unknown>> {

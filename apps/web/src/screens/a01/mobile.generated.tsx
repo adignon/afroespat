@@ -15,10 +15,11 @@ import { RubanStories } from '@/components/ruban-stories';
 import { EtatVide } from '@/components/etat-vide';
 import { VoirPlus } from '@/components/voir-plus';
 import { CarteParcoursTelephone } from '@/components/carte-mon-parcours';
+import { BoutonMenuMobile } from '@/components/navigation/tiroir-menu-mobile';
 import type { A01Data } from './data';
 
 export function A01Mobile(props: A01Data) {
-  const { feedPosts, filEtat, mBottom, mTabs, onAjouterImage, stories } = props;
+  const { feedPosts, filEtat, mBottom, onAjouterImage, stories } = props;
 
   return (
     <>
@@ -26,17 +27,13 @@ export function A01Mobile(props: A01Data) {
       <main style={{ display: "contents" }}>
 
     <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 16px) 16px 0", display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" }}>
-      <div style={{ width: "34px", height: "34px", borderRadius: "11px", background: "#0F5C48", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="24" height="24" viewBox="-6 -18 60 60"><g transform="rotate(-35 24 12)"><path d="M0 0H10V14H34V24H0Z" fill="#fff" /><path d="M14 0H48V24H38V10H14Z" fill="#E0733A" /></g></svg></div>
+      <BoutonMenuMobile /><div style={{ width: "34px", height: "34px", borderRadius: "11px", background: "#0F5C48", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="24" height="24" viewBox="-6 -18 60 60"><g transform="rotate(-35 24 12)"><path d="M0 0H10V14H34V24H0Z" fill="#fff" /><path d="M14 0H48V24H38V10H14Z" fill="#E0733A" /></g></svg></div>
       <span style={{ fontSize: "19px", fontWeight: "600", color: "#0F5C48", letterSpacing: "-0.5px", flex: "1" }}>Diaspory<span style={{ color: "#E0733A" }}>plus</span></span>
       <Link href="/recherche" aria-label="Rechercher" data-recherche-ouvrir="" style={{ width: "44px", height: "44px", borderRadius: "999px", background: "#EEF2F0", display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", color: "inherit" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16211D" strokeWidth="1.7" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></Link>
       <LienMessages forme="point" style={{ position: "relative", width: "44px", height: "44px", borderRadius: "999px", background: "#EEF2F0", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16211D" strokeWidth="1.7" strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4z" /></svg></LienMessages>
       <LienNotifications forme="nombre" style={{ position: "relative", width: "44px", height: "44px", borderRadius: "999px", background: "#EEF2F0", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16211D" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg></LienNotifications>
     </div>
-    <div style={{ display: "flex", gap: "6px", padding: "14px 16px 10px", overflowX: "auto", flexShrink: "0" }} tabIndex={0}>
-      {(mTabs ?? []).map((t, tIndex) => (
-<Fragment key={tIndex}><a href={t.href} style={{ textDecoration: "none", cursor: "pointer", height: "38px", padding: "0 14px", borderRadius: "999px", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "700", whiteSpace: "nowrap", background: t.bg, color: t.fg, border: `1px solid ${t.bd}` }}>{t.label}{t.count ? (<><span style={{ background: "#E0733A", color: "#fff", fontSize: "10.5px", fontWeight: "700", minWidth: "20px", height: "20px", padding: "0 6px", borderRadius: "999px", display: "flex", alignItems: "center", justifyContent: "center" }}>{t.count}</span></>) : null}</a></Fragment>
-))}
-    </div>
+    
     <div style={{ flexGrow: "1", overflow: "visible", padding: "0 16px", display: "flex", flexDirection: "column", gap: "12px" }}>
       <CarteParcoursTelephone />
       <div>
@@ -78,7 +75,7 @@ export function A01Mobile(props: A01Data) {
         </article></Fragment>
 ))}{filEtat.chargement ? (<EtatVide texte="Chargement du fil…" />) : filEtat.echec !== null ? (<EtatVide texte={filEtat.echec} />) : (feedPosts ?? []).length === 0 ? (<EtatVide texte={filEtat.vide} />) : null}<VoirPlus plus={filEtat.plus} />
     </div>
-    <div style={{ position: "sticky", flexShrink: "0", bottom: "0", zIndex: 10, background: "#fff", borderTop: "1px solid #E6EBE9", padding: "6px 8px calc(env(safe-area-inset-bottom, 0px) + 24px)", display: "grid", gridTemplateColumns: "repeat(5,1fr)" }}>
+    <div data-barre-onglets="" style={{ position: "sticky", flexShrink: "0", bottom: "0", zIndex: 10, background: "#fff", borderTop: "1px solid #E6EBE9", padding: "6px 8px calc(env(safe-area-inset-bottom, 0px) + 24px)", display: "grid", gridTemplateColumns: "repeat(5,1fr)" }}>
       <BoutonCreer style={{ position: "absolute", right: "18px", top: "-66px", width: "54px", height: "54px", borderRadius: "18px", background: "#16785E", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></BoutonCreer>
       {(mBottom ?? []).map((b, bIndex) => (
 <Fragment key={bIndex}><a href={b.href} style={{ textDecoration: "none", cursor: "pointer", height: "54px", borderRadius: "14px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px", fontSize: "10px", fontWeight: "700", color: b.fg, background: b.bg }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={b.icon} /></svg>{b.label}</a></Fragment>

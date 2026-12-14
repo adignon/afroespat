@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { LigneContact } from '@/screens/compte/data';
+import type { LigneContact, OngletContacts } from '@/screens/compte/data';
 
 /**
  * ╔════════════════════════════════════════════════════════════════════════════╗
@@ -133,14 +133,18 @@ export function SectionsContactsMobile({
   suggestions,
   bloques,
   occupe,
+  onglet,
 }: {
   readonly demandes: readonly LigneContact[];
   readonly suggestions: readonly LigneContact[];
   readonly bloques: readonly LigneContact[];
   readonly occupe: boolean;
+  /** L'onglet ouvert : une seule carte à la fois. Absent, c'est celui des contacts, que le cadre dessine lui-même. */
+  readonly onglet?: OngletContacts | undefined;
 }) {
   return (
     <>
+      {onglet === 'demandes' ? (
       <Carte
         id="k05-demandes"
         titre="DEMANDES REÇUES"
@@ -163,6 +167,8 @@ export function SectionsContactsMobile({
           />
         )}
       />
+      ) : null}
+      {onglet === 'suggestions' ? (
       <Carte
         id="k05-suggestions"
         titre="SUGGESTIONS"
@@ -180,6 +186,8 @@ export function SectionsContactsMobile({
           />
         )}
       />
+      ) : null}
+      {onglet === 'bloques' ? (
       <Carte
         id="k05-bloques"
         titre="BLOQUÉS"
@@ -197,6 +205,7 @@ export function SectionsContactsMobile({
           />
         )}
       />
+      ) : null}
     </>
   );
 }

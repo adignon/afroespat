@@ -85,7 +85,21 @@ export class KycService {
     // verrou dans la transaction d'écriture, seule garantie contre deux ouvertures simultanées.
     await this.assertEligible(this.prisma, userId, now);
 
-    const created = await this.provider.createSession(userId);
+    /**
+     * L'échec du fournisseur est NOMMÉ, et il est journalisé avec son statut. `ProviderError` porte le statut HTTP
+     * de Didit et un extrait de SA réponse (jamais le corps envoyé) : c'est ce qui dit s'il s'agit d'une clé, d'un
+     * `workflow_id` ou d'une adresse de retour refusés. Laissé tel quel, il sortait en 500 anonyme.
+     * Aucune ligne n'est écrite avant cet appel : un échec ne consomme aucun des 3 essais du mois.
+     */
+    let created: { providerSessionId: string; verificationUrl: string };
+    try {
+      created = await this.provider.createSession(userId);
+    } catch (error) {
+      this.logger.error(
+        `Didit a refusé d'ouvrir la session de ${userId} : ${error instanceof Error ? error.message : String(error)}`,
+      );
+      this.fail('KYC_SESSION_FAILED');
+    }
     const expiresAt = new Date(now.getTime() + ACCOUNT_LIMITS.kycSessionExpiryHours * 3_600_000);
 
     await this.prisma.$transaction(async (tx) => {

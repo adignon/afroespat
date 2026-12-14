@@ -55,11 +55,12 @@ import {
   TEMPLATE_ERROR_MESSAGE_MAX,
   TEMPLATE_ERROR_MESSAGE_MIN,
   myConnectionsResponseSchema,
+  publicProfileResponseSchema,
   type BlockerDraftResponse,
   type JourneyFullResponse,
   type JourneyListItem,
 } from '@app/shared';
-import { memberApi } from '@/lib/api/index';
+import { ApiError, memberApi } from '@/lib/api/index';
 import { LevelInvitation } from '@/components/level-invitation';
 import { Modal } from '@/components/modal';
 import {
@@ -118,7 +119,10 @@ function Panneau({
 }) {
   return (
     <>
-      <div style={{ position: 'fixed', inset: 0, background: 'rgba(22,33,29,.55)' }} data-modal-overlay="" />
+      <div
+        style={{ position: 'fixed', inset: 0, background: 'rgba(22,33,29,.55)' }}
+        data-modal-overlay=""
+      />
       <div
         data-modal-panel=""
         style={{
@@ -140,7 +144,16 @@ function Panneau({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <h2 id={titreId} style={{ margin: 0, flex: 1, fontSize: '20px', fontWeight: 800, letterSpacing: '-0.5px' }}>
+          <h2
+            id={titreId}
+            style={{
+              margin: 0,
+              flex: 1,
+              fontSize: '20px',
+              fontWeight: 800,
+              letterSpacing: '-0.5px',
+            }}
+          >
             {titre}
           </h2>
           <button
@@ -148,7 +161,20 @@ function Panneau({
             aria-label="Fermer"
             data-modal-close=""
             onClick={onFermer}
-            style={{ width: '40px', height: '40px', borderRadius: '999px', background: C.fond, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0, color: C.texte }}
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '999px',
+              background: C.fond,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              flexShrink: 0,
+              color: C.texte,
+            }}
           >
             <Icone d={ICONES.croix} />
           </button>
@@ -237,7 +263,9 @@ function ZoneDessinee({
 function nomCourt(nom: string): string {
   const mots = nom.trim().split(/\s+/u);
   const second = mots[1];
-  return second === undefined || mots.length < 2 ? (mots[0] ?? nom) : `${mots[0] ?? ''} ${second[0] ?? ''}.`;
+  return second === undefined || mots.length < 2
+    ? (mots[0] ?? nom)
+    : `${mots[0] ?? ''} ${second[0] ?? ''}.`;
 }
 
 /** « Aïcha, Moussa et Fanta » */
@@ -264,20 +292,35 @@ const CATEGORIES: Record<string, string> = {
 function porteePublique(cible: string, ville: string): readonly [string, string] {
   switch (cible) {
     case 'HOUSING':
-      return ['Publier dans Annonces logement', `Visible par les membres de ${ville} qui proposent un logement.`];
+      return [
+        'Publier dans Annonces logement',
+        `Visible par les membres de ${ville} qui proposent un logement.`,
+      ];
     case 'JOBS':
-      return ['Publier dans Emploi', `Visible par les membres de ${ville} qui recrutent ou recommandent.`];
+      return [
+        'Publier dans Emploi',
+        `Visible par les membres de ${ville} qui recrutent ou recommandent.`,
+      ];
     case 'MENTORSHIP':
       return ['Demander à un parrain', 'Envoyée au parrain que vous choisissez, et à lui seul.'];
     default:
-      return ['Publier dans Entraide', `Visible par les membres de ${ville} qui peuvent vous aider.`];
+      return [
+        'Publier dans Entraide',
+        `Visible par les membres de ${ville} qui peuvent vous aider.`,
+      ];
   }
 }
 
 const VOLETS_DESKTOP = [J03Desktop1, J03Desktop2, J03Desktop3] as const;
 const VOLETS_MOBILE = [J03Mobile1, J03Mobile2, J03Mobile3] as const;
 
-function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefined; readonly onFermer: () => void }) {
+function FeuilleBlocage({
+  stepId,
+  onFermer,
+}: {
+  readonly stepId: string | undefined;
+  readonly onFermer: () => void;
+}) {
   const idParcours = useIdParcours();
   const [volet, setVolet] = useState(0);
   const [brouillon, setBrouillon] = useState<BlockerDraftResponse['blocker'] | null>(null);
@@ -315,7 +358,9 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
       const complet = await readJourney(idEffectif);
       const cible = stepId ?? complet.journey.currentStepId;
       if (cible === null) {
-        geste.signaler('Toutes les étapes de ce parcours sont franchies : il n’y a rien à débloquer.');
+        geste.signaler(
+          'Toutes les étapes de ce parcours sont franchies : il n’y a rien à débloquer.',
+        );
         return;
       }
       const { blocker } = await createBlockerDraft(idEffectif, cible);
@@ -329,7 +374,8 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
   const etape = parcours?.steps.find((s) => s.id === brouillon?.journeyStepId);
   const cible = brouillon?.target ?? 'HELP';
   const ville = parcours?.journey.destinationCity.name ?? '';
-  const texteValide = texte.trim().length >= BLOCKER_TEXT_MIN && texte.trim().length <= BLOCKER_TEXT_MAX;
+  const texteValide =
+    texte.trim().length >= BLOCKER_TEXT_MIN && texte.trim().length <= BLOCKER_TEXT_MAX;
   const titreRequis = !prive && (cible === 'HELP' || cible === 'HOUSING' || cible === 'JOBS');
   const titreValide = !titreRequis || (titre.trim().length >= 10 && titre.trim().length <= 120);
   const parrainValide = prive || cible !== 'MENTORSHIP' || parrain.trim().length >= 2;
@@ -354,7 +400,9 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
         text: texte.trim(),
         isPrivate: prive,
         ...(titreRequis ? { title: titre.trim() } : {}),
-        ...(!prive && cible === 'MENTORSHIP' ? { mentorHandle: parrain.trim().replace(/^@/, '') } : {}),
+        ...(!prive && cible === 'MENTORSHIP'
+          ? { mentorHandle: parrain.trim().replace(/^@/, '') }
+          : {}),
         ...(!prive && cible === 'JOBS'
           ? { sectors: liste(secteurs), contractTypes: liste(contrats) }
           : {}),
@@ -381,9 +429,12 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
     });
   };
 
-  const equipe = (parcours?.members ?? []).map((m) => m.user.displayName ?? m.user.handle).map((n) => (n.trim() === '' ? '…' : n.split(/\s+/u)[0] ?? n));
+  const equipe = (parcours?.members ?? [])
+    .map((m) => m.user.displayName ?? m.user.handle)
+    .map((n) => (n.trim() === '' ? '…' : (n.split(/\s+/u)[0] ?? n)));
   const proprietaire = parcours?.journey.owner;
-  const nomProprietaire = proprietaire === undefined ? '' : nomAffiche(proprietaire.displayName, proprietaire.handle);
+  const nomProprietaire =
+    proprietaire === undefined ? '' : nomAffiche(proprietaire.displayName, proprietaire.handle);
 
   const controleur: Controleur = {
     fermer: annuler,
@@ -394,14 +445,18 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
         case 'etape':
           if (etape === undefined) return null;
           return `Étape ${String(etape.position)} · ${etape.title}${
-            etape.dueDate === null || etape.dueDate === undefined ? '' : ` · échéance ${echeance(etape.dueDate)}`
+            etape.dueDate === null || etape.dueDate === undefined
+              ? ''
+              : ` · échéance ${echeance(etape.dueDate)}`
           }`;
         case 'titre':
           return titreRequis && titre.trim() !== '' ? titre.trim() : null;
         case 'texte':
           return texte.trim() === '' ? null : texte.trim();
         case 'initiales':
-          return proprietaire === undefined ? null : initiales(nomProprietaire, proprietaire.handle);
+          return proprietaire === undefined
+            ? null
+            : initiales(nomProprietaire, proprietaire.handle);
         case 'auteur':
           return proprietaire === undefined ? null : nomCourt(nomProprietaire);
         case 'profil':
@@ -423,7 +478,11 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
             ? { onClick: () => setVolet(1), disabled: !texteValide }
             : { onClick: () => setVolet(2), disabled: !titreValide || !parrainValide };
         case 'publier':
-          return { onClick: publier, disabled: geste.occupe, libelle: geste.occupe ? 'Publication…' : 'Publier' };
+          return {
+            onClick: publier,
+            disabled: geste.occupe,
+            libelle: geste.occupe ? 'Publication…' : 'Publier',
+          };
         default:
           return {};
       }
@@ -436,7 +495,14 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
         // lui poser serait lui faire annoncer ce qu'il n'est pas. Pas de niveau lu : pas de coche.
         if (proprietaire === undefined || proprietaire.verificationLevel === 'L0') return null;
         return (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="#16785E" role="img" aria-label="Identité vérifiée">
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="#16785E"
+            role="img"
+            aria-label="Identité vérifiée"
+          >
             <circle cx="12" cy="12" r="10" />
             <path d="m8 12 3 3 5-6" stroke="#fff" strokeWidth="2.2" fill="none" />
           </svg>
@@ -506,12 +572,29 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
             ) : null}
             {!prive && cible === 'JOBS' ? (
               <>
-                <Champ id="bloque-secteurs" etiquette="Secteurs (séparés par des virgules)" valeur={secteurs} onChange={setSecteurs} />
-                <Champ id="bloque-contrats" etiquette="Types de contrat (séparés par des virgules)" valeur={contrats} onChange={setContrats} />
+                <Champ
+                  id="bloque-secteurs"
+                  etiquette="Secteurs (séparés par des virgules)"
+                  valeur={secteurs}
+                  onChange={setSecteurs}
+                />
+                <Champ
+                  id="bloque-contrats"
+                  etiquette="Types de contrat (séparés par des virgules)"
+                  valeur={contrats}
+                  onChange={setContrats}
+                />
               </>
             ) : null}
             {!prive && cible === 'MENTORSHIP' ? (
-              <Champ id="bloque-parrain" etiquette="Pseudo du parrain sollicité" valeur={parrain} onChange={setParrain} placeholder="@pseudo" aide="Vous choisissez la personne : rien n’est envoyé à quelqu’un d’autre." />
+              <Champ
+                id="bloque-parrain"
+                etiquette="Pseudo du parrain sollicité"
+                valeur={parrain}
+                onChange={setParrain}
+                placeholder="@pseudo"
+                aide="Vous choisissez la personne : rien n’est envoyé à quelqu’un d’autre."
+              />
             ) : null}
             <Avis texte={geste.erreur} ton="erreur" />
           </>
@@ -521,7 +604,9 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
         return (
           <>
             {volet === 0 && texte.trim().length > 0 && !texteValide ? (
-              <Avis texte={`Entre ${String(BLOCKER_TEXT_MIN)} et ${String(BLOCKER_TEXT_MAX)} caractères : c’est CE texte qui sera publié, rien d’autre.`} />
+              <Avis
+                texte={`Entre ${String(BLOCKER_TEXT_MIN)} et ${String(BLOCKER_TEXT_MAX)} caractères : c’est CE texte qui sera publié, rien d’autre.`}
+              />
             ) : null}
             {volet !== 1 ? <Avis texte={geste.erreur} ton="erreur" /> : null}
             <LevelInvitation details={geste.niveau} onClose={geste.effacer} />
@@ -544,7 +629,19 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
             <Link
               href={fait.lien}
               onClick={onFermer}
-              style={{ flex: 1, height: '48px', borderRadius: '14px', background: C.vert, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13.5px', fontWeight: 700, textDecoration: 'none' }}
+              style={{
+                flex: 1,
+                height: '48px',
+                borderRadius: '14px',
+                background: C.vert,
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '13.5px',
+                fontWeight: 700,
+                textDecoration: 'none',
+              }}
             >
               Voir
             </Link>
@@ -560,7 +657,9 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
     return (
       <FenetreCentree nom="J03" titre="Je suis bloqué·e" onFermer={onFermer}>
         {geste.erreur === null && geste.niveau === null ? (
-          <div role="status" style={{ fontSize: '13.5px', color: C.gris }}>Préparation du brouillon…</div>
+          <div role="status" style={{ fontSize: '13.5px', color: C.gris }}>
+            Préparation du brouillon…
+          </div>
         ) : null}
         <Avis texte={geste.erreur} ton="erreur" />
         <LevelInvitation details={geste.niveau} onClose={geste.effacer} />
@@ -596,7 +695,13 @@ function FeuilleBlocage({ stepId, onFermer }: { readonly stepId: string | undefi
 
 // ═══ PARTAGER UN JALON (§3.6) — J04 ═══════════════════════════════════════
 
-function FeuillePartage({ stepId, onFermer }: { readonly stepId: string | undefined; readonly onFermer: () => void }) {
+function FeuillePartage({
+  stepId,
+  onFermer,
+}: {
+  readonly stepId: string | undefined;
+  readonly onFermer: () => void;
+}) {
   const idParcours = useIdParcours();
   const [parcours, setParcours] = useState<JourneyFullResponse | null>(null);
   const [texte, setTexte] = useState('');
@@ -620,7 +725,8 @@ function FeuillePartage({ stepId, onFermer }: { readonly stepId: string | undefi
     });
   };
   const plusTard = () => {
-    if (idParcours !== null && etape !== undefined) void dismissShare(idParcours, etape.id).catch(() => undefined);
+    if (idParcours !== null && etape !== undefined)
+      void dismissShare(idParcours, etape.id).catch(() => undefined);
     onFermer();
   };
 
@@ -629,7 +735,9 @@ function FeuillePartage({ stepId, onFermer }: { readonly stepId: string | undefi
     val: (cle) => {
       switch (cle) {
         case 'compte':
-          return parcours === null ? null : `${String(parcours.journey.doneCount)} sur ${String(parcours.journey.totalCount)}`;
+          return parcours === null
+            ? null
+            : `${String(parcours.journey.doneCount)} sur ${String(parcours.journey.totalCount)}`;
         case 'titreEtape':
           return etape?.title ?? null;
         case 'duree': {
@@ -709,10 +817,69 @@ function FeuillePartage({ stepId, onFermer }: { readonly stepId: string | undefi
 type Contact = { readonly handle: string; readonly displayName: string };
 type RoleInvite = 'OBSERVER' | 'SUPPORTER';
 
+/**
+ * LE PSEUDO SAISI EST VÉRIFIÉ AVANT D'ÊTRE PROPOSÉ.
+ *
+ * Le porteur : « Lorsqu'on saisit le nom de la personne ça affiche directement la saisie avec
+ * le bouton inviter. Ça ne vérifie même pas si la personne existe dans la base. » Le pseudo
+ * tapé n'est plus une ligne « Inviter » d'office : on interroge `GET /users/:handle` (la même
+ * route que le profil public) après une courte pause, et la ligne n'apparaît que si le
+ * membre existe — avec son vrai nom. Un pseudo inconnu le dit.
+ *
+ * `404` et `400` = personne ne porte ce pseudo. Toute autre panne (réseau, 5xx) ne bloque pas
+ * l'invitation : le serveur tranche de toute façon, et dit son refus.
+ */
+type Verification =
+  | { readonly etat: 'vide' }
+  | { readonly etat: 'attente' }
+  | { readonly etat: 'trouve'; readonly handle: string; readonly displayName: string }
+  | { readonly etat: 'absent' };
+
+function useVerifierMembre(saisi: string): Verification {
+  const [resultat, setResultat] = useState<{
+    readonly cle: string;
+    readonly v: Verification;
+  } | null>(null);
+  const actif = saisi.length >= 3;
+
+  useEffect(() => {
+    if (!actif) return;
+    let vivant = true;
+    const minuteur = setTimeout(() => {
+      memberApi
+        .get(`/users/${encodeURIComponent(saisi)}`, publicProfileResponseSchema)
+        .then((p) => {
+          if (vivant)
+            setResultat({
+              cle: saisi,
+              v: { etat: 'trouve', handle: p.handle, displayName: p.displayName },
+            });
+        })
+        .catch((cause: unknown) => {
+          if (!vivant) return;
+          const inconnu =
+            cause instanceof ApiError && (cause.status === 404 || cause.status === 400);
+          setResultat({
+            cle: saisi,
+            v: inconnu ? { etat: 'absent' } : { etat: 'trouve', handle: saisi, displayName: '' },
+          });
+        });
+    }, 350);
+    return () => {
+      vivant = false;
+      clearTimeout(minuteur);
+    };
+  }, [saisi, actif]);
+
+  if (!actif) return { etat: 'vide' };
+  return resultat !== null && resultat.cle === saisi ? resultat.v : { etat: 'attente' };
+}
+
 /** L'état et les gestes de l'invitation, partagés par la feuille mobile (dessinée) et la fenêtre d'ordinateur. */
 function useInviter() {
   const idParcours = useIdParcours();
   const [pseudo, setPseudo] = useState('');
+  const verif = useVerifierMembre(pseudo.replace(/^@/, '').trim().toLowerCase());
   const [role, setRole] = useState<RoleInvite>('SUPPORTER');
   const [contacts, setContacts] = useState<readonly Contact[]>([]);
   const [invites, setInvites] = useState<readonly string[]>([]);
@@ -720,7 +887,8 @@ function useInviter() {
 
   useEffect(() => {
     void memberApi.get('/me/connections', myConnectionsResponseSchema).then(
-      (page) => setContacts(page.items.map((c) => ({ handle: c.handle, displayName: c.displayName }))),
+      (page) =>
+        setContacts(page.items.map((c) => ({ handle: c.handle, displayName: c.displayName }))),
       () => undefined,
     );
   }, []);
@@ -736,7 +904,7 @@ function useInviter() {
       { majPanneau: true },
     );
   };
-  return { pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste };
+  return { pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste, verif };
 }
 
 const AIDE_ROLE: Record<RoleInvite, string> = {
@@ -745,7 +913,8 @@ const AIDE_ROLE: Record<RoleInvite, string> = {
 };
 
 function FeuilleInviter({ onFermer }: { readonly onFermer: () => void }) {
-  const { pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste } = useInviter();
+  const { pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste, verif } =
+    useInviter();
   const saisi = pseudo.replace(/^@/, '').trim().toLowerCase();
 
   const controleur: Controleur = {
@@ -765,20 +934,37 @@ function FeuilleInviter({ onFermer }: { readonly onFermer: () => void }) {
             autoCapitalize="none"
             onChange={(e) => setPseudo(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && saisi.length >= 3 && !geste.occupe) inviter(saisi);
+              if (e.key === 'Enter' && verif.etat === 'trouve' && !geste.occupe)
+                inviter(verif.handle);
             }}
-            style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', font: 'inherit', color: C.texte, padding: 0 }}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              font: 'inherit',
+              color: C.texte,
+              padding: 0,
+            }}
           />
         );
       }
       if (cle === 'contacts') {
         const visibles = contacts
-          .filter((c) => saisi === '' || c.handle.toLowerCase().includes(saisi) || c.displayName.toLowerCase().includes(saisi))
+          .filter(
+            (c) =>
+              saisi === '' ||
+              c.handle.toLowerCase().includes(saisi) ||
+              c.displayName.toLowerCase().includes(saisi),
+          )
           .slice(0, 8);
         const connu = contacts.some((c) => c.handle.toLowerCase() === saisi);
-        // Un pseudo saisi qui n'est pas un contact : on propose de l'inviter tel quel, le serveur tranche.
+        // Un pseudo saisi qui n'est pas un contact : proposé SEULEMENT s'il existe (`verif`).
         const lignes: Contact[] = [
-          ...(saisi.length >= 3 && !connu ? [{ handle: saisi, displayName: '' }] : []),
+          ...(verif.etat === 'trouve' && !connu
+            ? [{ handle: verif.handle, displayName: verif.displayName }]
+            : []),
           ...visibles,
         ];
         return (
@@ -788,10 +974,14 @@ function FeuilleInviter({ onFermer }: { readonly onFermer: () => void }) {
               const invite = invites.includes(c.handle);
               return (
                 <div key={c.handle} style={s[0]}>
-                  <span style={{ ...s[1], background: fondAvatar(c.handle) }}>{initiales(c.displayName, c.handle)}</span>
+                  <span style={{ ...s[1], background: fondAvatar(c.handle) }}>
+                    {initiales(c.displayName, c.handle)}
+                  </span>
                   <span style={s[2]}>
                     <span style={s[3]}>{nom}</span>
-                    <span style={s[4]}>{c.displayName === '' ? 'Inviter par pseudo' : `@${c.handle}`}</span>
+                    <span style={s[4]}>
+                      {c.displayName === '' ? 'Inviter par pseudo' : `@${c.handle}`}
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -809,7 +999,17 @@ function FeuilleInviter({ onFermer }: { readonly onFermer: () => void }) {
                 </div>
               );
             })}
-            {lignes.length === 0 ? (
+            {verif.etat === 'attente' ? (
+              <div style={{ fontSize: '12.5px', color: C.gris, lineHeight: 1.5 }}>
+                Recherche du membre…
+              </div>
+            ) : null}
+            {verif.etat === 'absent' && !connu ? (
+              <div role="status" style={{ fontSize: '12.5px', color: C.gris, lineHeight: 1.5 }}>
+                Aucun membre ne porte le pseudo @{saisi}. Vérifiez l’orthographe.
+              </div>
+            ) : null}
+            {lignes.length === 0 && verif.etat !== 'attente' && verif.etat !== 'absent' ? (
               <div style={{ fontSize: '12.5px', color: C.gris, lineHeight: 1.5 }}>
                 {contacts.length === 0
                   ? 'Vous n’avez pas encore de contact : saisissez un pseudo pour inviter quelqu’un.'
@@ -834,7 +1034,15 @@ function FeuilleInviter({ onFermer }: { readonly onFermer: () => void }) {
                 role="radio"
                 aria-checked={role === valeur}
                 onClick={() => setRole(valeur)}
-                style={{ ...(role === valeur ? s[2] : s[1]), border: 'none', font: 'inherit', fontSize: s[1]?.fontSize, fontWeight: 700, cursor: 'pointer', ...(role === valeur ? { color: C.texte } : {}) }}
+                style={{
+                  ...(role === valeur ? s[2] : s[1]),
+                  border: 'none',
+                  font: 'inherit',
+                  fontSize: s[1]?.fontSize,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  ...(role === valeur ? { color: C.texte } : {}),
+                }}
               >
                 {libelle}
               </button>
@@ -846,7 +1054,9 @@ function FeuilleInviter({ onFermer }: { readonly onFermer: () => void }) {
         return (
           <>
             {invites.length === 0 ? null : (
-              <Avis texte={`Invitation envoyée à ${invites.map((h) => `@${h.replace(/^@/, '')}`).join(', ')}. Elle accepte ou refuse.`} />
+              <Avis
+                texte={`Invitation envoyée à ${invites.map((h) => `@${h.replace(/^@/, '')}`).join(', ')}. Elle accepte ou refuse.`}
+              />
             )}
             <Avis texte={geste.erreur} ton="erreur" />
             <LevelInvitation details={geste.niveau} onClose={geste.effacer} />
@@ -860,7 +1070,10 @@ function FeuilleInviter({ onFermer }: { readonly onFermer: () => void }) {
   // La fenêtre d'ordinateur : la maquette ne la dessine pas (AJOUT) — le panneau centré, mêmes gestes.
   const ordinateur = (
     <Panneau titreId="j05-titre" titre="Inviter dans l’équipe" onFermer={onFermer}>
-      <ContenuInviter etat={{ pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste }} onFermer={onFermer} />
+      <ContenuInviter
+        etat={{ pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste, verif }}
+        onFermer={onFermer}
+      />
     </Panneau>
   );
   return (
@@ -886,22 +1099,51 @@ function ContenuInviter({
   readonly etat: ReturnType<typeof useInviter>;
   readonly onFermer: () => void;
 }) {
-  const { pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste } = etat;
+  const { pseudo, setPseudo, role, setRole, contacts, invites, inviter, geste, verif } = etat;
   return (
     <>
       <div style={{ fontSize: '13px', color: C.gris, lineHeight: 1.5 }}>
-        Jusqu’à {JOURNEY_MAX_MEMBERS} personnes. Elles reçoivent une invitation et acceptent ou refusent.
+        Jusqu’à {JOURNEY_MAX_MEMBERS} personnes. Elles reçoivent une invitation et acceptent ou
+        refusent.
       </div>
-      <fieldset style={{ border: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <legend style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', padding: 0 }}>Son rôle</legend>
+      <fieldset
+        style={{
+          border: 'none',
+          margin: 0,
+          padding: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+        }}
+      >
+        <legend style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: '6px', padding: 0 }}>
+          Son rôle
+        </legend>
         {(
           [
             ['OBSERVER', 'Observateur', 'Voit la progression.'],
             ['SUPPORTER', 'Accompagnant', 'Peut échanger et recevoir vos demandes privées.'],
           ] as const
         ).map(([valeur, libelle, aide]) => (
-          <label key={valeur} style={{ display: 'flex', gap: '10px', padding: '10px 14px', borderRadius: '14px', border: role === valeur ? `2px solid ${C.vert}` : `1px solid ${C.bord}`, background: role === valeur ? C.vertPale : '#fff', cursor: 'pointer' }}>
-            <input type="radio" name="role" checked={role === valeur} onChange={() => setRole(valeur)} style={{ accentColor: C.vert, marginTop: '3px' }} />
+          <label
+            key={valeur}
+            style={{
+              display: 'flex',
+              gap: '10px',
+              padding: '10px 14px',
+              borderRadius: '14px',
+              border: role === valeur ? `2px solid ${C.vert}` : `1px solid ${C.bord}`,
+              background: role === valeur ? C.vertPale : '#fff',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="radio"
+              name="role"
+              checked={role === valeur}
+              onChange={() => setRole(valeur)}
+              style={{ accentColor: C.vert, marginTop: '3px' }}
+            />
             <span>
               <span style={{ display: 'block', fontSize: '14px', fontWeight: 700 }}>{libelle}</span>
               <span style={{ display: 'block', fontSize: '12.5px', color: C.gris }}>{aide}</span>
@@ -911,24 +1153,54 @@ function ContenuInviter({
       </fieldset>
       <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end' }}>
         <div style={{ flex: 1 }}>
-          <Champ id="inviter-pseudo-ordinateur" etiquette="Pseudo" valeur={pseudo} onChange={setPseudo} placeholder="@pseudo" />
+          <Champ
+            id="inviter-pseudo-ordinateur"
+            etiquette="Pseudo"
+            valeur={pseudo}
+            onChange={setPseudo}
+            placeholder="@pseudo"
+          />
         </div>
-        <Bouton disabled={geste.occupe || pseudo.replace(/^@/, '').trim().length < 3} onClick={() => inviter(pseudo.trim())}>
+        <Bouton
+          disabled={geste.occupe || verif.etat !== 'trouve'}
+          onClick={() => verif.etat === 'trouve' && inviter(verif.handle)}
+        >
           Inviter
         </Bouton>
       </div>
+      {verif.etat === 'attente' ? (
+        <div style={{ fontSize: '12.5px', color: C.gris }}>Recherche du membre…</div>
+      ) : null}
+      {verif.etat === 'absent' ? (
+        <div role="status" style={{ fontSize: '12.5px', color: C.gris }}>
+          Aucun membre ne porte ce pseudo. Vérifiez l’orthographe.
+        </div>
+      ) : null}
+      {verif.etat === 'trouve' && verif.displayName !== '' ? (
+        <div style={{ fontSize: '12.5px', color: C.gris }}>
+          {verif.displayName} · @{verif.handle}
+        </div>
+      ) : null}
       {contacts.length === 0 ? null : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <Etiquette>MES CONTACTS</Etiquette>
           {contacts.slice(0, 6).map((c) => (
-            <div key={c.handle} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 0' }}>
+            <div
+              key={c.handle}
+              style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 0' }}
+            >
               <span style={{ flex: 1, fontSize: '13.5px', fontWeight: 600 }}>
                 {c.displayName === '' ? `@${c.handle}` : c.displayName}
               </span>
               {invites.includes(c.handle) ? (
                 <Pastille>INVITÉ·E</Pastille>
               ) : (
-                <Bouton compact ton="calme" disabled={geste.occupe} onClick={() => inviter(c.handle)}>
+                <Bouton
+                  compact
+                  ton="calme"
+                  disabled={geste.occupe}
+                  onClick={() => inviter(c.handle)}
+                >
                   Inviter
                 </Bouton>
               )}
@@ -936,7 +1208,11 @@ function ContenuInviter({
           ))}
         </div>
       )}
-      {invites.length === 0 ? null : <Avis texte={`Invitation envoyée à ${invites.map((h) => `@${h.replace(/^@/, '')}`).join(', ')}.`} />}
+      {invites.length === 0 ? null : (
+        <Avis
+          texte={`Invitation envoyée à ${invites.map((h) => `@${h.replace(/^@/, '')}`).join(', ')}.`}
+        />
+      )}
       <Avis texte={geste.erreur} ton="erreur" />
       <LevelInvitation details={geste.niveau} onClose={geste.effacer} />
       <Bouton ton="calme" plein onClick={onFermer}>
@@ -951,7 +1227,9 @@ function ContenuInviter({
 function FeuilleArret({ onFermer }: { readonly onFermer: () => void }) {
   const idParcours = useIdParcours();
   const router = useRouter();
-  const [donnees, setDonnees] = useState<Omit<J08ArretData, keyof typeof SANS_DONNEES> | null>(null);
+  const [donnees, setDonnees] = useState<Omit<J08ArretData, keyof typeof SANS_DONNEES> | null>(
+    null,
+  );
   const [parcours, setParcours] = useState<JourneyFullResponse | null>(null);
   const geste = useGeste();
   useEffect(() => {
@@ -983,8 +1261,8 @@ function FeuilleArret({ onFermer }: { readonly onFermer: () => void }) {
   const ordinateur = (
     <Panneau titreId="j08-titre" titre="Arrêter ce parcours ?" onFermer={onFermer}>
       <div style={{ fontSize: '13.5px', lineHeight: 1.55 }}>
-        Votre projet a évolué, c’est normal. Vos {parcours?.journey.doneCount ?? ''} étapes franchies restent dans
-        votre historique et vous pourrez créer un autre parcours.
+        Votre projet a évolué, c’est normal. Vos {parcours?.journey.doneCount ?? ''} étapes
+        franchies restent dans votre historique et vous pourrez créer un autre parcours.
       </div>
       <Avis texte={geste.erreur} ton="erreur" />
       <div style={{ display: 'flex', gap: '8px' }}>
@@ -1008,7 +1286,9 @@ function FeuilleArret({ onFermer }: { readonly onFermer: () => void }) {
         // Le titre « Arrêter « … » ? » est LIÉ au parcours : sans lui la feuille mentirait.
         donnees === null ? (
           <Panneau titreId="j08-titre" titre="Arrêter ce parcours ?" onFermer={onFermer}>
-            <div role="status" style={{ color: C.gris }}>Chargement…</div>
+            <div role="status" style={{ color: C.gris }}>
+              Chargement…
+            </div>
           </Panneau>
         ) : (
           <FeuilleDessinee controleur={controleur}>
@@ -1036,8 +1316,9 @@ function FeuilleExport({ onFermer }: { readonly onFermer: () => void }) {
   const ordinateur = (
     <Panneau titreId="j07-titre" titre="Exporter mon parcours" onFermer={onFermer}>
       <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: C.gris }}>
-        Votre parcours — étapes, durées réelles et journal — s’ouvre dans une page prête à imprimer. Choisissez
-        « Enregistrer au format PDF » dans la fenêtre d’impression. Vos notes ne sont pas incluses.
+        Votre parcours — étapes, durées réelles et journal — s’ouvre dans une page prête à imprimer.
+        Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression. Vos notes ne sont pas
+        incluses.
       </div>
       <div style={{ display: 'flex', gap: '8px' }}>
         <Bouton ton="calme" onClick={onFermer}>
@@ -1047,7 +1328,19 @@ function FeuilleExport({ onFermer }: { readonly onFermer: () => void }) {
           <Link
             href={`/parcours/${idParcours}/export`}
             onClick={onFermer}
-            style={{ flex: 1, height: '48px', borderRadius: '14px', background: C.vert, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13.5px', fontWeight: 700, textDecoration: 'none' }}
+            style={{
+              flex: 1,
+              height: '48px',
+              borderRadius: '14px',
+              background: C.vert,
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '13.5px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
           >
             Exporter
           </Link>
@@ -1076,17 +1369,33 @@ function FeuilleExport({ onFermer }: { readonly onFermer: () => void }) {
 function ContenuSelecteur({ onFermer }: { readonly onFermer: () => void }) {
   const [liste, setListe] = useState<readonly JourneyListItem[] | null>(null);
   useEffect(() => {
-    void listJourneys().then((r) => setListe(r.items), () => setListe([]));
+    void listJourneys().then(
+      (r) => setListe(r.items),
+      () => setListe([]),
+    );
   }, []);
   return (
     <>
-      {liste === null ? <div role="status" style={{ color: C.gris }}>Chargement…</div> : null}
+      {liste === null ? (
+        <div role="status" style={{ color: C.gris }}>
+          Chargement…
+        </div>
+      ) : null}
       {(liste ?? []).map((p) => (
         <Link
           key={p.id}
           href={`/parcours/${p.id}`}
           onClick={onFermer}
-          style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 14px', borderRadius: '16px', border: `1px solid ${C.bord}`, textDecoration: 'none', color: C.texte }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '12px 14px',
+            borderRadius: '16px',
+            border: `1px solid ${C.bord}`,
+            textDecoration: 'none',
+            color: C.texte,
+          }}
         >
           <span style={{ flex: 1 }}>
             <span style={{ display: 'block', fontSize: '14px', fontWeight: 700 }}>{p.title}</span>
@@ -1100,7 +1409,19 @@ function ContenuSelecteur({ onFermer }: { readonly onFermer: () => void }) {
       <Link
         href="/parcours/nouveau"
         onClick={onFermer}
-        style={{ height: '44px', borderRadius: '16px', border: `1.5px dashed #9FB3AB`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 700, color: C.vertFonce, textDecoration: 'none' }}
+        style={{
+          height: '44px',
+          borderRadius: '16px',
+          border: `1.5px dashed #9FB3AB`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '8px',
+          fontSize: '13.5px',
+          fontWeight: 700,
+          color: C.vertFonce,
+          textDecoration: 'none',
+        }}
       >
         <Icone d={ICONES.plus} taille={15} /> Nouveau parcours
       </Link>
@@ -1115,7 +1436,12 @@ function FeuilleSelecteur({ onFermer }: { readonly onFermer: () => void }) {
     // Hors d'un parcours (planche d'illustration) il n'y a pas de « courant » : on lit la liste seule.
     void chargerJ01M(idParcours ?? '').then(setDonnees, () => undefined);
   }, [idParcours]);
-  const controleur: Controleur = { fermer: onFermer, val: () => null, act: () => ({}), slot: () => null };
+  const controleur: Controleur = {
+    fermer: onFermer,
+    val: () => null,
+    act: () => ({}),
+    slot: () => null,
+  };
   return (
     <Modal
       open
@@ -1130,7 +1456,9 @@ function FeuilleSelecteur({ onFermer }: { readonly onFermer: () => void }) {
       mobile={
         donnees === null ? (
           <Panneau titreId="j01m-titre" titre="Mes parcours" onFermer={onFermer}>
-            <div role="status" style={{ color: C.gris }}>Chargement…</div>
+            <div role="status" style={{ color: C.gris }}>
+              Chargement…
+            </div>
           </Panneau>
         ) : (
           <FeuilleDessinee controleur={controleur}>
@@ -1144,7 +1472,13 @@ function FeuilleSelecteur({ onFermer }: { readonly onFermer: () => void }) {
 
 // ═══ SIGNALER UNE ERREUR DANS CE MODÈLE (§2.4) ══════════════════════════════
 
-function ContenuSignaler({ stepId, onFermer }: { readonly stepId: string | undefined; readonly onFermer: () => void }) {
+function ContenuSignaler({
+  stepId,
+  onFermer,
+}: {
+  readonly stepId: string | undefined;
+  readonly onFermer: () => void;
+}) {
   const idParcours = useIdParcours();
   const [message, setMessage] = useState('');
   const [fait, setFait] = useState(false);
@@ -1152,7 +1486,10 @@ function ContenuSignaler({ stepId, onFermer }: { readonly stepId: string | undef
   const envoyer = () => {
     if (idParcours === null) return;
     void geste.executer(async () => {
-      await reportTemplateError(idParcours, { message: message.trim(), ...(stepId === undefined ? {} : { stepId }) });
+      await reportTemplateError(idParcours, {
+        message: message.trim(),
+        ...(stepId === undefined ? {} : { stepId }),
+      });
       setFait(true);
     });
   };
@@ -1169,23 +1506,34 @@ function ContenuSignaler({ stepId, onFermer }: { readonly stepId: string | undef
   return (
     <>
       <div style={{ fontSize: '13px', color: C.gris, lineHeight: 1.5 }}>
-        Une information vous paraît fausse ou périmée ? Dites-nous laquelle. Cela corrige le modèle pour
-        tout le monde, pas seulement pour vous.
+        Une information vous paraît fausse ou périmée ? Dites-nous laquelle. Cela corrige le modèle
+        pour tout le monde, pas seulement pour vous.
       </div>
-      <ZoneTexte id="signaler-message" etiquette="Qu’est-ce qui est inexact ?" valeur={message} onChange={setMessage} maxLength={TEMPLATE_ERROR_MESSAGE_MAX} lignes={5} aide={`Au moins ${String(TEMPLATE_ERROR_MESSAGE_MIN)} caractères.`} />
+      <ZoneTexte
+        id="signaler-message"
+        etiquette="Qu’est-ce qui est inexact ?"
+        valeur={message}
+        onChange={setMessage}
+        maxLength={TEMPLATE_ERROR_MESSAGE_MAX}
+        lignes={5}
+        aide={`Au moins ${String(TEMPLATE_ERROR_MESSAGE_MIN)} caractères.`}
+      />
       <Avis texte={geste.erreur} ton="erreur" />
       <div style={{ display: 'flex', gap: '8px' }}>
         <Bouton ton="calme" onClick={onFermer}>
           Annuler
         </Bouton>
-        <Bouton plein disabled={geste.occupe || message.trim().length < TEMPLATE_ERROR_MESSAGE_MIN} onClick={envoyer}>
+        <Bouton
+          plein
+          disabled={geste.occupe || message.trim().length < TEMPLATE_ERROR_MESSAGE_MIN}
+          onClick={envoyer}
+        >
           Envoyer
         </Bouton>
       </div>
     </>
   );
 }
-
 
 // ═══ LE MONTAGE ═════════════════════════════════════════════════════════════
 
@@ -1197,9 +1545,21 @@ export function FeuillesParcours() {
   if (feuille === null) return null;
   switch (feuille.nom) {
     case 'blocage':
-      return <FeuilleBlocage key={`b-${feuille.stepId ?? ''}`} stepId={feuille.stepId} onFermer={monteur} />;
+      return (
+        <FeuilleBlocage
+          key={`b-${feuille.stepId ?? ''}`}
+          stepId={feuille.stepId}
+          onFermer={monteur}
+        />
+      );
     case 'partage':
-      return <FeuillePartage key={`p-${feuille.stepId ?? ''}`} stepId={feuille.stepId} onFermer={monteur} />;
+      return (
+        <FeuillePartage
+          key={`p-${feuille.stepId ?? ''}`}
+          stepId={feuille.stepId}
+          onFermer={monteur}
+        />
+      );
     case 'inviter':
       return <FeuilleInviter onFermer={monteur} />;
     case 'arreter':
@@ -1210,7 +1570,11 @@ export function FeuillesParcours() {
       return <FeuilleSelecteur onFermer={monteur} />;
     case 'signaler':
       return (
-        <FenetreCentree nom="SIGNALER" titre="Signaler une erreur dans ce modèle" onFermer={monteur}>
+        <FenetreCentree
+          nom="SIGNALER"
+          titre="Signaler une erreur dans ce modèle"
+          onFermer={monteur}
+        >
           <ContenuSignaler stepId={feuille.stepId} onFermer={monteur} />
         </FenetreCentree>
       );

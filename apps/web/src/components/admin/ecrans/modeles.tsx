@@ -1,7 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  templateUpdateSchema,
   adminCorrectionsResponseSchema,
   adminPreviewSchema,
   adminMigrationsResponseSchema,
@@ -11,8 +14,10 @@ import {
   okResponseSchema,
 } from '@app/shared';
 import { staffApi } from '@/lib/api/index';
-import { toutesLesDefinitions } from '../donnees';
+import { Confirmation } from '../confirmation';
+import { PHASES, libellePhase, toutesLesDefinitions } from '../donnees';
 import { useDroit } from '../session-equipe';
+import { ListeParcours } from './parcours-liste';
 import {
   Bandeau,
   Bouton,
@@ -30,6 +35,7 @@ import {
   Selecteur,
   Titre,
   Vide,
+  ZoneTexte,
   useCharge,
   useGeste,
 } from '../ui';
@@ -85,18 +91,31 @@ function libelleJours(j: string): string {
   return n >= 0 ? `J-${n}` : `J+${Math.abs(n)}`;
 }
 
+/**
+ * `/admin/parcours` → la liste des parcours ; `/admin/parcours/:id` → la page de CE parcours. Les deux routes servent la
+ * même planche D06 : c'est l'identifiant de l'adresse qui choisit.
+ */
 export function ContenuModeles() {
+  const params = useParams<{ id?: string }>();
+  const id = params?.id;
+  return id === undefined ? <ListeParcours /> : <DetailParcours templateId={id} />;
+}
+
+type ModeleComplet = (typeof adminTemplatesResponseSchema)['_output']['items'][number];
+
+/**
+ * LA PAGE D'UN PARCOURS — de haut en bas : un retour vers la liste, la carte d'identité du parcours (nom, phase, état,
+ * description, modifier, supprimer), les versions de CE parcours seulement (avant, toutes celles de tous les parcours
+ * s'alignaient en pastilles), puis l'éditeur de la version choisie. Les propositions de correction et le suivi des
+ * migrations restent en bas : ils concernent l'ensemble des parcours.
+ */
+function DetailParcours({ templateId }: { readonly templateId: string }) {
   const peut = useDroit('content');
-  const modeles = useCharge(() => staffApi.get('/journey-templates/templates', adminTemplatesResponseSchema), 'modeles');
+  const modeles = useCharge(() => staffApi.get('/journey-templates/templates', adminTemplatesResponseSchema), `modele-${templateId}`);
   const [choisie, setChoisie] = useState<string | null>(null);
 
-  const versions = useMemo(
-    () =>
-      modeles.etat.phase === 'pret'
-        ? modeles.etat.donnees.items.flatMap((t) => t.versions.map((v) => ({ ...v, modele: t })))
-        : [],
-    [modeles.etat],
-  );
+  const modele = modeles.etat.phase === 'pret' ? modeles.etat.donnees.items.find((t) => t.id === templateId) : undefined;
+  const versions = useMemo(() => (modele === undefined ? [] : modele.versions), [modele]);
 
   useEffect(() => {
     if (choisie === null && versions.length > 0) {
@@ -107,37 +126,132 @@ export function ContenuModeles() {
 
   return (
     <>
+      <Link href="/admin/parcours" data-parcours-retour="" style={{ fontSize: '13px', fontWeight: 700, color: C.vertFonce, textDecoration: 'none' }}>
+        ← Tous les parcours
+      </Link>
       <Lecture etat={modeles.etat} recharger={modeles.recharger}>
-        {(donnees) => (
-          <>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }} role="tablist" aria-label="Versions">
-              {versions.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={v.id === choisie}
-                  onClick={() => setChoisie(v.id)}
-                  style={{ height: '36px', padding: '0 14px', borderRadius: '999px', border: v.id === choisie ? 'none' : `1px solid ${C.trait}`, background: v.id === choisie ? C.encre : '#fff', color: v.id === choisie ? '#fff' : C.encre, font: 'inherit', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  {v.modele.nameFr}{v.originCountry === null ? '' : ` (${v.originCountry})`} · v{v.version} {STATUTS[v.status]}
-                </button>
-              ))}
-              {peut ? <NouveauBrouillon modeles={donnees.items} onFait={(id) => { setChoisie(id); modeles.recharger(); }} /> : null}
-            </div>
-            {choisie === null ? (
-              <Carte>
-                <Vide>Aucune version. Créez un brouillon pour commencer.</Vide>
-              </Carte>
-            ) : (
-              <Editeur key={choisie} versionId={choisie} peut={peut} onChange={modeles.recharger} journeysOnCurrent={versions.find((v) => v.id === choisie)?.journeyCount ?? 0} />
-            )}
-          </>
-        )}
+        {() =>
+          modele === undefined ? (
+            <Carte>
+              <Vide titre="Parcours introuvable">Ce parcours n’existe plus ou a été supprimé.</Vide>
+            </Carte>
+          ) : (
+            <>
+              <EnteteParcours modele={modele} peut={peut} onChange={modeles.recharger} />
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }} role="tablist" aria-label="Versions">
+                {versions.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={v.id === choisie}
+                    onClick={() => setChoisie(v.id)}
+                    style={{ height: '36px', padding: '0 14px', borderRadius: '999px', border: v.id === choisie ? 'none' : `1px solid ${C.trait}`, background: v.id === choisie ? C.encre : '#fff', color: v.id === choisie ? '#fff' : C.encre, font: 'inherit', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Version {v.version}{v.originCountry === null ? '' : ` (${v.originCountry})`} · {STATUTS[v.status]}
+                  </button>
+                ))}
+                {peut ? <NouveauBrouillon modeles={[modele]} onFait={(id) => { setChoisie(id); modeles.recharger(); }} /> : null}
+              </div>
+              {choisie === null ? (
+                <Carte>
+                  <Vide>Aucune version. Créez un brouillon pour commencer.</Vide>
+                </Carte>
+              ) : (
+                <Editeur key={choisie} versionId={choisie} peut={peut} onChange={modeles.recharger} journeysOnCurrent={versions.find((v) => v.id === choisie)?.journeyCount ?? 0} />
+              )}
+            </>
+          )
+        }
       </Lecture>
       <Corrections peut={peut} />
       <Migrations />
     </>
+  );
+}
+
+function EnteteParcours({ modele, peut, onChange }: { readonly modele: ModeleComplet; readonly peut: boolean; readonly onChange: () => void }) {
+  const routeur = useRouter();
+  const [edition, setEdition] = useState(false);
+  const [suppression, setSuppression] = useState(false);
+  const [nom, setNom] = useState(modele.nameFr);
+  const [phase, setPhase] = useState(modele.targetPhase);
+  const [description, setDescription] = useState(modele.description ?? '');
+  const [actif, setActif] = useState(modele.isActive);
+  const geste = useGeste();
+  const gesteSuppression = useGeste();
+
+  const enregistrer = async () => {
+    const corps = templateUpdateSchema.safeParse({
+      nameFr: nom.trim(),
+      targetPhase: phase,
+      description: description.trim() === '' ? null : description.trim(),
+      isActive: actif,
+    });
+    if (!corps.success) {
+      geste.prevenir('Le nom du parcours est obligatoire (120 caractères au plus).');
+      return;
+    }
+    const ok = await geste.lancer(() => staffApi.patch(`/journey-templates/templates/${modele.id}`, okResponseSchema, { body: corps.data }), 'Parcours enregistré.');
+    if (ok) {
+      setEdition(false);
+      onChange();
+    }
+  };
+  const supprimer = async () => {
+    const ok = await gesteSuppression.lancer(() => staffApi.del(`/journey-templates/templates/${modele.id}`, okResponseSchema), 'Parcours supprimé.');
+    if (ok) routeur.push('/admin/parcours');
+  };
+
+  return (
+    <Carte style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: '220px' }}>
+          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 800, letterSpacing: '-0.5px' }}>{modele.nameFr}</h1>
+          <div style={{ fontSize: '12px', color: C.grisClair, marginTop: '2px', letterSpacing: '.5px' }}>{modele.code}</div>
+        </div>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <Bouton ton="secondaire" disabled={!peut} onClick={() => { geste.effacer(); setNom(modele.nameFr); setPhase(modele.targetPhase); setDescription(modele.description ?? ''); setActif(modele.isActive); setEdition(true); }}>
+            Modifier
+          </Bouton>
+          <Bouton ton="contour" disabled={!peut} onClick={() => { gesteSuppression.effacer(); setSuppression(true); }}>
+            Supprimer
+          </Bouton>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        {modele.isActive ? <Pastille ton="vert">Proposé aux membres</Pastille> : <Pastille>Désactivé</Pastille>}
+        <Pastille>{libellePhase(modele.targetPhase)}</Pastille>
+      </div>
+      {modele.description === null || modele.description === '' ? null : (
+        <div style={{ fontSize: '13.5px', color: C.gris, lineHeight: 1.55 }}>{modele.description}</div>
+      )}
+      <Fenetre ouverte={edition} titre="Modifier le parcours" onFermer={() => setEdition(false)}>
+        <Champ libelle="Nom du parcours" valeur={nom} onChange={setNom} maxLength={120} nom="nom-parcours" />
+        <Selecteur libelle="Phase visée" valeur={phase} onChange={setPhase} options={PHASES} />
+        <ZoneTexte libelle="Description" valeur={description} onChange={setDescription} lignes={3} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px', fontWeight: 600 }}>
+          <Interrupteur actif={actif} onChange={setActif} libelle="Proposer ce parcours aux membres" />
+          Proposer ce parcours aux membres
+        </div>
+        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+          <Bouton onClick={() => setEdition(false)}>Annuler</Bouton>
+          <Bouton ton="principal" disabled={geste.occupe || nom.trim() === ''} onClick={() => void enregistrer()}>
+            Enregistrer
+          </Bouton>
+        </div>
+      </Fenetre>
+      <Confirmation
+        ouverte={suppression}
+        titre="Supprimer ce parcours"
+        consigne={`« ${modele.nameFr} » et toutes ses versions seront supprimés. Si des membres le suivent, la suppression est refusée : désactivez-le plutôt. L’action est tracée.`}
+        libelle="Supprimer"
+        onConfirmer={() => void supprimer()}
+        onFermer={() => setSuppression(false)}
+        occupe={gesteSuppression.occupe}
+        message={gesteSuppression.message}
+      />
+    </Carte>
   );
 }
 
@@ -297,7 +411,7 @@ function Editeur({ versionId, peut, onChange, journeysOnCurrent }: { readonly ve
       {(v) => (
         <>
           <Titre
-            titre={`Parcours ${v.template.nameFr} · version ${v.version}`}
+            titre={`Version ${v.version}`}
             sous={`${STATUTS[v.status][0]?.toUpperCase() ?? ''}${STATUTS[v.status].slice(1)} · ${v.originCountry?.nameFr ?? 'générique (tous pays)'} · ${v.journeyCount} parcours en cours sur cette version`}
             action={
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>

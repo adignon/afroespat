@@ -1,13 +1,22 @@
+import { MesStories } from '@/components/mes-stories';
+import { FenetrePleine } from '../../fenetre-pleine';
+
 /**
- * `/stories/mes-stories` N'EST PAS UNE STORY — ET LA FENÊTRE NE DOIT PAS L'OUVRIR.
+ * `/stories/mes-stories` OUVERT DEPUIS UNE PAGE DU GROUPE — LA LISTE S'AFFICHE, ELLE NE DISPARAÎT PAS.
  *
- * Le créneau `@fenetre` intercepte `/stories/:id` depuis une page de l'application. Sans cette route, l'adresse
- * `/stories/mes-stories` (la liste des stories du membre) était prise pour une story d'identifiant « mes-stories » : une
- * fenêtre plein écran s'ouvrait par-dessus la page avec « Chargement de la story… », sans jamais rien charger.
+ * Le créneau `@fenetre` intercepte `/stories/:id` quand on y arrive par un lien. Cette route existe pour que
+ * `mes-stories` ne soit pas pris pour l'identifiant d'une story. Elle rendait `null`, et c'était le défaut : lors d'une
+ * navigation douce, l'interception remplace le créneau MAIS laisse `children` sur la page d'origine. Résultat, le
+ * bouton « Mes stories » du ruban (web et mobile) ne montrait rien — la page ne s'ouvrait qu'après un rechargement,
+ * quand l'adresse est servie en entier par `stories/mes-stories/page.tsx`.
  *
- * Un segment fixe l'emporte sur `[id]` : cette page rend `null` dans le créneau, et la page ordinaire
- * (`stories/mes-stories/page.tsx`) s'affiche normalement dans `children`.
+ * Elle rend donc le même composant que la page entière, dans la même coque que « Nouvelle story » : une seule manière
+ * d'afficher la liste, et Échap ou le voile ramènent au fil.
  */
-export default function PasUneFenetre() {
-  return null;
+export default function Page() {
+  return (
+    <FenetrePleine>
+      <MesStories />
+    </FenetrePleine>
+  );
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTypesEntraide } from '@/lib/types-entraide';
+import { CHEMIN_APRES_ETAPE as NEXT_PATH, cheminOnboarding } from './resume';
 import {
   analyserNumero,
   handleSchema,
@@ -98,14 +99,6 @@ const RESEND_AT_KEY = 'dp_otp_resend_at';
  */
 const RESEND_COOLDOWN_SECONDS = 45;
 
-/** L'écran suivant, par chemin. L'ordre est celui de §5. */
-const NEXT_PATH: Record<number, string> = {
-  1: '/bienvenue/phase',
-  2: '/bienvenue/lieu',
-  3: '/bienvenue/objectif',
-  4: '/bienvenue/profil',
-  5: '/bienvenue/fin',
-};
 
 const PHASES = ['PRE_DEPARTURE', 'RECENT_ARRIVAL', 'SETTLED'] as const;
 
@@ -694,7 +687,7 @@ export function useOnboardingFlow(step: number, initialError: string | null = nu
         oublierSuite();
         const next = session.onboarding.complete
           ? (suite ?? '/accueil')
-          : (NEXT_PATH[Math.max(1, session.onboarding.step)] ?? '/bienvenue/phase');
+          : cheminOnboarding(session.onboarding.step);
         router.push(next);
       });
     },
@@ -801,7 +794,7 @@ export function useOnboardingFlow(step: number, initialError: string | null = nu
        * `PLAN_LIMIT_REACHED` aurait bloqué l'inscription au quatrième écran sur six
        * — la pire façon de perdre un membre, pour un parcours qu'il a déjà.
        */
-      if (step === STEP_OBJECTIF && state !== null && state.create) {
+      if (step === STEP_OBJECTIF && state !== null) {
         /**
          * LE TYPE CHOISI, et non plus toujours le premier.
          *
@@ -847,9 +840,18 @@ export function useOnboardingFlow(step: number, initialError: string | null = nu
        * échouer AVANT d'écrire le profil évite un compte à moitié rempli.
        */
       if (step === 5 && state !== null) {
+        // Nom et pseudo sont OBLIGATOIRES : le serveur refuse l'écran sans eux (`PROFILE_INCOMPLETE`),
+        // et le front le dit avant l'envoi plutôt qu'après une erreur.
+        if (state.displayName.trim().length < 2) {
+          notifyError('Indiquez votre nom (2 caractères au moins) pour continuer.');
+          return;
+        }
+        if (state.handle.trim() === '') {
+          notifyError('Choisissez votre pseudo pour continuer.');
+          return;
+        }
         const identity: Record<string, unknown> = {};
-        if (state.displayName.trim().length >= 2)
-          identity['displayName'] = state.displayName.trim();
+        identity['displayName'] = state.displayName.trim();
         // Le front PRÉVIENT avec la règle du schéma partagé (chiffre en tête, moins de
         // 3 caractères, séparateur final, majuscules) au lieu de corriger ou d'ignorer
         // en silence ; le serveur DÉCIDE ensuite.

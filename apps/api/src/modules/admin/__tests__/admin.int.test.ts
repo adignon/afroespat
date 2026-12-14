@@ -1919,6 +1919,11 @@ describe('administration (15)', () => {
     ]);
     /** Vérifiées ailleurs, ou n'écrivant rien. */
     const elsewhere = new Set([
+      // `admin-help-types.int.test.ts` : types d'entraide (création, modification, suppression) et suppression d'un parcours.
+      'POST /v1/admin/help-types',
+      'PUT /v1/admin/help-types/{code}',
+      'DELETE /v1/admin/help-types/{code}',
+      'DELETE /v1/admin/journey-templates/templates/{id}',
       // `staff-guard.int.test.ts` : connexion, enrôlement, verrouillage, déconnexion.
       'POST /v1/admin/auth/login',
       'POST /v1/admin/auth/totp',

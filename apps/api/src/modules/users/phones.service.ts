@@ -196,6 +196,21 @@ export class PhonesService {
       // Dans la MÊME transaction : le niveau, les sessions à rafraîchir et
       // `user.level_changed` doivent vivre ou mourir avec le numéro qui les cause.
       return this.levels.recompute(userId, 'phone.added', tx);
+    }).catch((error: unknown) => {
+      /**
+       * L'UNICITÉ TIENT AUSSI SOUS CONCURRENCE. `phone_hmac` porte un index unique : le contrôle `existing` plus haut
+       * refuse le cas ordinaire, mais deux comptes qui confirment le MÊME numéro à la même seconde passent tous deux
+       * ce contrôle, et le second `create` butait sur l'index — erreur 500 anonyme. `P2002` est la contrainte
+       * d'unicité : elle se dit comme le refus ordinaire, sans révéler à quel compte le numéro appartient.
+       */
+      if (typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002') {
+        throw new ApiError(
+          'PHONE_ALREADY_USED',
+          AUTH_ERROR_MESSAGES.PHONE_ALREADY_USED,
+          AUTH_ERROR_CODES.PHONE_ALREADY_USED,
+        );
+      }
+      throw error;
     });
 
     this.logger.log(`Numéro de destination ajouté à ${userId} → ${result.level}`);

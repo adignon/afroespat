@@ -588,6 +588,7 @@ function ligneDemande(d: HelpCard, rang: number): LigneDemande {
     extrait: d.excerpt,
     href: `/entraide/${d.id}`,
     ouverte: !close,
+    moi: d.isAuthor,
     auteur: nom,
     auteurInitiales: initialesDe(nom),
     auteurFond: FONDS_AVATAR[rang % FONDS_AVATAR.length] ?? FONDS_AVATAR[0],

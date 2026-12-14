@@ -102,7 +102,9 @@ export class MessagingService {
      * le polling (`MESSAGE_POLL_INTERVAL_MS`). Elle ne lève jamais — voir
      * `RealtimeRelayService.publish`.
      */
-    @Optional() @Inject(RealtimeRelayService) private readonly realtime: RealtimeRelayService | null = null,
+    @Optional()
+    @Inject(RealtimeRelayService)
+    private readonly realtime: RealtimeRelayService | null = null,
   ) {}
 
   /**
@@ -181,10 +183,7 @@ export class MessagingService {
         query.cursor === undefined
           ? where
           : {
-              AND: [
-                where,
-                { id: { lt: decodeCursor(query.cursor, this.cursorSecret, scope).id } },
-              ],
+              AND: [where, { id: { lt: decodeCursor(query.cursor, this.cursorSecret, scope).id } }],
             },
       orderBy: { id: 'desc' },
       take: query.limit + 1,
@@ -207,7 +206,7 @@ export class MessagingService {
          * Une jointure ne coûte rien de plus ; un aller-retour par conversation
          * en coûterait vingt par page.
          */
-        community: { select: { name: true } },
+        community: { select: { name: true, slug: true } },
       },
     });
 
@@ -276,7 +275,7 @@ export class MessagingService {
          */
         title:
           conversation.kind === 'JOURNEY'
-            ? conversation.journey?.title ?? null
+            ? (conversation.journey?.title ?? null)
             : conversation.kind === 'COMMUNITY_MODERATION'
               ? this.titreModeration(conversation, userId)
               : null,
@@ -324,6 +323,12 @@ export class MessagingService {
         awaitingReply: pending.pending && pending.initiatorUserId === userId,
         /** C'est MOI qui ai bloqué l'interlocuteur de cette DIRECT (lot F2). */
         blockedByMe,
+        /** Ce que le menu de la conversation ouvre : le parcours, ou le réseau. */
+        journeyId: conversation.kind === 'JOURNEY' ? conversation.journeyId : null,
+        communitySlug:
+          conversation.kind === 'COMMUNITY_MODERATION'
+            ? (conversation.community?.slug ?? null)
+            : null,
       });
     }
 
@@ -459,7 +464,8 @@ export class MessagingService {
         body: this.bodyOf(message, separated.has(message.senderUserId)),
         mediaId: message.mediaAssetId,
         mediaUrl: this.urlDuMedia(message.mediaAsset),
-        storyId: message.story === null || message.story.deletedAt !== null ? null : message.story.id,
+        storyId:
+          message.story === null || message.story.deletedAt !== null ? null : message.story.id,
         /**
          * « ENCORE EN LIGNE » — LA MÊME DÉFINITION QUE LE FIL, mot pour mot :
          * `status === 'EXPIRED' || expiresAt <= maintenant` (`feed.service.ts`).
@@ -600,12 +606,16 @@ export class MessagingService {
       // mêmes membres se suivent. La seconde retrouve la conversation de la
       // première au lieu d'en créer une deuxième (aucune contrainte d'unicité ne
       // peut l'exprimer sur une paire de membres sans migration lourde).
-      const [low, high] = actor.userId < target.id ? [actor.userId, target.id] : [target.id, actor.userId];
+      const [low, high] =
+        actor.userId < target.id ? [actor.userId, target.id] : [target.id, actor.userId];
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'dm:' + low + ':' + high}, 0))`;
       const concurrent = await tx.conversation.findFirst({
         where: {
           kind: 'DIRECT',
-          AND: [{ members: { some: { userId: actor.userId } } }, { members: { some: { userId: target.id } } }],
+          AND: [
+            { members: { some: { userId: actor.userId } } },
+            { members: { some: { userId: target.id } } },
+          ],
         },
         select: { id: true },
       });
@@ -834,7 +844,13 @@ export class MessagingService {
   async deleteMessage(userId: string, messageId: string): Promise<void> {
     const message = await this.prisma.message.findUnique({
       where: { id: messageId },
-      select: { id: true, senderUserId: true, deletedAt: true, conversationId: true, systemKind: true },
+      select: {
+        id: true,
+        senderUserId: true,
+        deletedAt: true,
+        conversationId: true,
+        systemKind: true,
+      },
     });
     // Un message système n'appartient à personne : on ne le supprime pas.
     if (message === null || message.senderUserId !== userId || message.systemKind !== null) {
@@ -950,7 +966,8 @@ export class MessagingService {
         select: { displayName: true, deletedAt: true },
       }),
     ]);
-    if (journey === null || journey.deletedAt !== null || journey.groupConversationId === null) return;
+    if (journey === null || journey.deletedAt !== null || journey.groupConversationId === null)
+      return;
     if (acteur === null || acteur.deletedAt !== null) return;
     const conversationId = journey.groupConversationId;
 
@@ -1219,7 +1236,8 @@ export class MessagingService {
        *     tous. On ne nomme personne : dire « votre seul modérateur vous a
        *     bloqué » trahirait un blocage, que §4 ne notifie JAMAIS.
        */
-      const raison = brute.length === 0 ? 'NO_TEAM' : sansMoi.length === 0 ? 'ONLY_ME' : 'SEPARATED';
+      const raison =
+        brute.length === 0 ? 'NO_TEAM' : sansMoi.length === 0 ? 'ONLY_ME' : 'SEPARATED';
       this.fail('NO_MODERATORS_TO_CONTACT', { reason: raison });
     }
 
@@ -1290,7 +1308,11 @@ export class MessagingService {
       readonly members: readonly {
         readonly userId: string;
         readonly leftAt: Date | null;
-        readonly user: { readonly displayName: string; readonly handle: string; readonly deletedAt: Date | null };
+        readonly user: {
+          readonly displayName: string;
+          readonly handle: string;
+          readonly deletedAt: Date | null;
+        };
       }[];
     },
     lecteurId: string,
@@ -1303,7 +1325,10 @@ export class MessagingService {
       (m) => m.userId === auteur && m.leftAt === null && m.user.deletedAt === null,
     );
     if (membre === undefined) return reseau;
-    const nom = membre.user.displayName.trim() === '' ? `@${membre.user.handle}` : membre.user.displayName.trim();
+    const nom =
+      membre.user.displayName.trim() === ''
+        ? `@${membre.user.handle}`
+        : membre.user.displayName.trim();
     return `${reseau} · ${nom}`;
   }
 
@@ -1704,13 +1729,20 @@ export class MessagingService {
    * `messages_systeme`) ; sinon `IMAGE` si une image accompagne le message, `TEXT`
    * sinon.
    */
-  private kindOf(message: { mediaAssetId: string | null; systemKind?: string | null }): MessageKind {
+  private kindOf(message: {
+    mediaAssetId: string | null;
+    systemKind?: string | null;
+  }): MessageKind {
     if (message.systemKind !== null && message.systemKind !== undefined) return 'SYSTEM';
     return message.mediaAssetId === null ? 'TEXT' : 'IMAGE';
   }
 
   private bodyOf(
-    message: { bodyEncrypted: Uint8Array; deletedAt: Date | null; sender: { deletedAt: Date | null } },
+    message: {
+      bodyEncrypted: Uint8Array;
+      deletedAt: Date | null;
+      sender: { deletedAt: Date | null };
+    },
     hidden: boolean,
   ): string | null {
     if (hidden) return null;

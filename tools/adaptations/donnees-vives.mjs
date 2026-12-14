@@ -142,6 +142,20 @@ const A01_VIVANT = [
       ]),
   ),
   pour(
+    ['A01', 'A12', 'A12T'],
+    'ARRIVANTS_ETAT_VIDE',
+    '« NOUVEAUX ARRIVANTS » dit son vide (« Aucun nouvel arrivant… ») au lieu de rester un titre seul quand personne n’est arrivé depuis 14 jours.',
+    [],
+    (jsx) => {
+      const r = avecEtatVide(
+        jsx,
+        'arrivals',
+        'Aucun nouvel arrivant dans votre ville ces 14 derniers jours.',
+      );
+      return r === null ? { jsx, applied: false } : { jsx: r, applied: true };
+    },
+  ),
+  pour(
     ['A01'],
     'A01_CARTE_PARCOURS_MOBILE',
     'La carte « Mes études à Lyon · 58 % · Étape 7 » du téléphone montre le parcours actif réel (titre, avancement, étape courante), ou « Aucun parcours en cours » comme à 1 440 px.',
@@ -267,20 +281,11 @@ const A06_VIVANT = [
 
 // ─── K05 · les contacts ──────────────────────────────────────────────────────
 
-const ONGLET_K05 =
-  /<span (style=\{\{ padding: "9px 16px"[^}]*\}\})>(Contacts|Demandes · \{contacts\.demandes\}|Suggestions)<\/span>/g;
-
-const ANCRES_K05 = {
-  Contacts: 'k05-contacts',
-  'Demandes · {contacts.demandes}': 'k05-demandes',
-  Suggestions: 'k05-suggestions',
-};
-
 const K05_VIVANT = [
   pour(
-    ['K05'],
-    'K05_ESPACEMENT_DES_CARTES',
-    'La maquette écrit `padding:4px 20pxpx` (deux « px ») : la déclaration est invalide, le navigateur la jette, et les lignes de contact touchaient le bord de leur carte. Corrigé sur K05 seulement, où les états vides ajoutés ci-dessous en ont besoin.',
+    ['K01', 'K04', 'K05', 'K07', 'A08T'],
+    'ESPACEMENT_DES_CARTES_PXPX',
+    'La maquette écrit `padding:4px 20pxpx` (deux « px ») : la déclaration est invalide, le navigateur la jette, et les lignes touchaient le bord de leur carte. Corrigé sur K05, puis — relevé au profil mobile (K01), à K04, K07 et aux membres mobile (A08T) — partout où la faute existe.',
     [],
     (jsx) => (jsx.includes('pxpx"') ? { jsx: jsx.replaceAll('pxpx"', 'px"'), applied: true } : { jsx, applied: false }),
   ),
@@ -310,18 +315,23 @@ const K05_VIVANT = [
   pour(
     ['K05'],
     'K05_SECTIONS_MOBILE',
-    'Le téléphone n’avait qu’une liste (les contacts) : les demandes reçues, les suggestions et les bloqués s’empilent dessous, et les onglets y mènent.',
-    ['demandesRecues', 'suggestions', 'bloques', 'contactsOccupe'],
+    'Le téléphone n’avait qu’une liste (les contacts) : les demandes reçues, les suggestions et les bloqués ont leur onglet — un seul panneau à la fois, « Bloqués » compris.',
+    ['demandesRecues', 'suggestions', 'bloques', 'contactsOccupe', 'onglet', 'onOnglet'],
     (jsx) => {
       // Seul le cadre mobile a des onglets de 9 px de marge haute et pas de « Bloqués ».
       if (jsx.includes('>Bloqués</span>')) return { jsx, applied: false };
-      let out = jsx.replace(ONGLET_K05, (_t, style, libelle) => {
-        const ancre = ANCRES_K05[libelle];
-        // Deux clés `color` dans un même style donnent TS1117 (piège 8) : on n'ajoute que ce qui manque.
-        const ajout = /[ ,{]color:/.test(style) ? 'textDecoration: "none"' : 'textDecoration: "none", color: "inherit"';
-        const lie = style.replace(' }}', `, ${ajout} }}`);
-        return `<a href="#${ancre}" ${lie}>${libelle}</a>`;
-      });
+      let out = jsx;
+      // La rangée d'onglets de la maquette (trois ancres) devient les quatre vrais onglets.
+      const rangee =
+        '<div style={{ display: "flex", gap: "4px", background: "#EEF2F0", borderRadius: "14px", padding: "4px", flexShrink: "0", alignSelf: "flex-start" }}>';
+      const debutRangee = out.indexOf(rangee);
+      const finRangee = debutRangee === -1 ? -1 : finElement(out, debutRangee);
+      if (debutRangee === -1 || finRangee === -1) return { jsx, applied: false };
+      out =
+        out.slice(0, debutRangee) +
+        '<OngletsContacts actif={onglet} onChoisir={onOnglet} libelleContacts="Contacts" demandes={contacts.demandes} />' +
+        out.slice(finRangee);
+
       const liste = out.indexOf('{(contacts.liste ?? []).map(');
       if (liste === -1) return { jsx, applied: false };
       const carte = out.lastIndexOf('<div ', liste);
@@ -329,10 +339,62 @@ const K05_VIVANT = [
       if (carte === -1 || fin === -1) return { jsx, applied: false };
       out =
         out.slice(0, carte) +
-        '<div id="k05-contacts" style={{ display: "contents" }}>' +
+        '{(onglet ?? "contacts") === "contacts" ? (<div id="k05-contacts" style={{ display: "contents" }}>' +
         out.slice(carte, fin) +
-        '</div><SectionsContactsMobile demandes={demandesRecues} suggestions={suggestions} bloques={bloques} occupe={contactsOccupe === true} />' +
+        '</div>) : null}<SectionsContactsMobile demandes={demandesRecues} suggestions={suggestions} bloques={bloques} occupe={contactsOccupe === true} onglet={onglet} />' +
         out.slice(fin);
+      return { jsx: out, applied: true };
+    },
+  ),
+  pour(
+    ['K05'],
+    'K05_ONGLETS_ORDINATEUR',
+    'Les quatre pastilles de l’ordinateur (Mes contacts, Demandes, Suggestions, Bloqués) étaient des dessins : elles deviennent des onglets, et chaque carte ne s’affiche que sur le sien.',
+    ['onglet', 'onOnglet'],
+    (jsx) => {
+      // Seul le cadre d'ordinateur dessine « Bloqués » dans sa rangée d'onglets.
+      if (!jsx.includes('>Bloqués</span>')) return { jsx, applied: false };
+      let out = jsx;
+      // Les quatre cartes, de la dernière à la première : une coupe n'avance jamais les positions de celles d'avant.
+      const cartes = [];
+      for (const [cle, titre] of [
+        ['bloques', 'BLOQUÉS'],
+        ['suggestions', 'SUGGESTIONS'],
+        ['demandes', 'DEMANDES REÇUES'],
+      ]) {
+        const t = out.indexOf(`>${titre}</div>`);
+        if (t === -1) return { jsx, applied: false };
+        const titreDebut = out.lastIndexOf('<div ', t);
+        const debut = out.lastIndexOf('<div ', titreDebut - 1);
+        const fin = finElement(out, debut);
+        if (debut === -1 || fin === -1) return { jsx, applied: false };
+        cartes.push({ cle, debut, fin });
+      }
+      const liste = out.indexOf('{(contacts.liste ?? []).map(');
+      if (liste === -1) return { jsx, applied: false };
+      const debutContacts = out.lastIndexOf('<div ', liste);
+      const finContacts = finElement(out, debutContacts);
+      if (debutContacts === -1 || finContacts === -1) return { jsx, applied: false };
+      cartes.push({ cle: 'contacts', debut: debutContacts, fin: finContacts });
+      cartes.sort((a, b) => b.debut - a.debut);
+      for (const { cle, debut, fin } of cartes) {
+        out =
+          out.slice(0, debut) +
+          `{(onglet ?? "contacts") === "${cle}" ? (` +
+          out.slice(debut, fin) +
+          ') : null}' +
+          out.slice(fin);
+      }
+      // La rangée d'onglets, calculée APRÈS les coupes : elle précède toutes les cartes, donc sa position n'a pas bougé.
+      const rangee =
+        '<div style={{ display: "flex", gap: "4px", background: "#EEF2F0", borderRadius: "14px", padding: "4px", flexShrink: "0", alignSelf: "flex-start" }}>';
+      const debutRangee = out.indexOf(rangee);
+      const finRangee = debutRangee === -1 ? -1 : finElement(out, debutRangee);
+      if (debutRangee === -1 || finRangee === -1) return { jsx, applied: false };
+      out =
+        out.slice(0, debutRangee) +
+        '<OngletsContacts actif={onglet} onChoisir={onOnglet} libelleContacts={"Mes contacts · " + String(contacts.total)} demandes={contacts.demandes} />' +
+        out.slice(finRangee);
       return { jsx: out, applied: true };
     },
   ),
@@ -541,5 +603,6 @@ export const AJOUTS_DONNEES_VIVES = {
   PhraseNouvelArrivant: '@/components/valeurs-vives',
   CarteParcoursTelephone: '@/components/carte-mon-parcours',
   SectionsContactsMobile: '@/components/compte/sections-contacts-mobile',
+  OngletsContacts: '@/components/compte/onglets-contacts',
   ChampsContribution: '@/components/champs-contribution',
 };

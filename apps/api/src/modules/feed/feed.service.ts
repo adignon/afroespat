@@ -3309,6 +3309,10 @@ export class FeedService {
           // `arrival_date` est nullable, d'où le `OR` : un `gte` seul écarterait
           // tous les membres qui ne l'ont pas renseignée.
           { OR: [{ arrivalDate: { gte: since } }, { arrivalDate: null, createdAt: { gte: since } }] },
+          // « Apparaître dans les nouveaux arrivants » (09 §2.4, `show_as_newcomer`, défaut vrai) : le réglage du
+          // profil ne se lisait que sur la fiche ville — la colonne de l'accueil l'ignorait, et un membre qui avait
+          // coupé l'option y restait affiché. Un membre sans ligne de profil est au défaut, donc visible.
+          { OR: [{ profile: { is: null } }, { profile: { showAsNewcomer: true } }] },
         ],
       },
       orderBy: { createdAt: 'desc' },

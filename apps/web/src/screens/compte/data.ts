@@ -139,6 +139,18 @@ export interface EditionProfil {
   }[];
   readonly aide: boolean;
   readonly onAide: () => void;
+  /**
+   * LES TYPES D'AIDE DU PROFIL : tous ceux que le serveur propose (`GET /help/types`, définis par les admins),
+   * avec ceux que le membre a choisis. Ils ne s'affichaient nulle part et ne se modifiaient pas, alors que
+   * `PATCH /me/profile` accepte `helpTypes` (cinq au plus — `aidesMax`).
+   */
+  readonly aidesChoix: readonly {
+    readonly code: string;
+    readonly libelle: string;
+    readonly choisi: boolean;
+    readonly onBasculer: () => void;
+  }[];
+  readonly aidesMax: number;
   readonly visible: boolean;
   readonly onVisible: () => void;
   /** « Apparaître dans les nouveaux arrivants » (`showAsNewcomer`). */
@@ -661,7 +673,17 @@ export interface K05Data {
   readonly bloques: readonly LigneContact[];
   /** Vrai pendant un appel : les boutons s'éteignent plutôt que de partir deux fois. */
   readonly contactsOccupe?: boolean;
+  /**
+   * L'ONGLET OUVERT — un seul panneau à la fois. Les quatre sections s'affichaient ensemble sous des onglets qui
+   * n'étaient que des dessins (ordinateur) ou des ancres (téléphone). Posés par `ContactsVivants` ; absents, le cadre
+   * montre l'onglet des contacts.
+   */
+  readonly onglet?: OngletContacts;
+  readonly onOnglet?: (onglet: OngletContacts) => void;
 }
+
+/** Les quatre panneaux de « Contacts ». */
+export type OngletContacts = 'contacts' | 'demandes' | 'suggestions' | 'bloques';
 
 /**
  * Une ligne des trois sections de K05.

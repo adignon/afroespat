@@ -154,9 +154,19 @@ export class MediaController {
     return new StreamableFile(body, { type: mime });
   }
 
+  /**
+   * LE PLANCHER DE LA ROUTE EST `content.read` (L0), LE VRAI NIVEAU EST CELUI DU GENRE.
+   *
+   * Le porteur : « L'utilisateur qui n'a pas encore vérifié son compte ne peut pas
+   * envoyer une image dans une conversation. Il faut corriger ça. » La route
+   * déclarait `post.create` (L1) : tout genre était donc refusé à un L0, y compris
+   * `MESSAGE`, alors qu'un L0 écrit dans ses conversations de parcours et de
+   * mentorat (§5.2). Le service relit la capacité de CHAQUE genre dans la base
+   * (`MEDIA_KIND_POLICIES`) : `POST`, `GUIDE`, `HOUSING`… restent fermés à un L0.
+   */
   @Post('media')
   @HttpCode(201)
-  @RequiresCapability('post.create')
+  @RequiresCapability('content.read')
   @RateLimit(60, 'hour')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MEDIA_MAX_DOCUMENT_BYTES, files: 1 } }),
@@ -206,7 +216,9 @@ export class MediaController {
       properties: { file: { type: 'string', format: 'binary' } },
     },
   })
-  @ApiOperation({ summary: 'Remplace son portrait (01 §4.2) — l’ancien est retiré, octets compris' })
+  @ApiOperation({
+    summary: 'Remplace son portrait (01 §4.2) — l’ancien est retiré, octets compris',
+  })
   async avatar(@Auth() auth: AuthContext, @UploadedFile() file: MediaFile | undefined) {
     return this.media.putAvatar(auth.userId, file);
   }

@@ -204,9 +204,14 @@ export const MEDIA_KIND_POLICIES: Readonly<Record<MediaKind, MediaKindPolicy>> =
     maxBytes: MEDIA_MAX_IMAGE_BYTES,
     memberUploadable: true,
   },
-  /** 08 §5.3 : « une image facultative », capacité `message.send` (L1). */
+  /**
+   * 08 §5.3 : « une image facultative ». `content.read` (L0) : un compte non vérifié
+   * écrit dans ses conversations de parcours et de mentorat, il y envoie donc aussi
+   * une image. La conversation DIRECT, elle, reste fermée à un L0 par le service de
+   * messagerie, qui connaît le genre de la conversation.
+   */
   MESSAGE: {
-    capability: 'message.send',
+    capability: 'content.read',
     mimes: MEDIA_IMAGE_MIMES,
     maxBytes: MEDIA_MAX_IMAGE_BYTES,
     memberUploadable: true,

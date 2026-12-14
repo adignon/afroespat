@@ -7,7 +7,11 @@ import { notifyError, notifySuccess as notifySucces } from '@/components/notific
 import { FenetreConfirmation } from '@/components/fenetre-confirmation';
 import { FenetreNiveau } from '@/components/fenetre-niveau';
 import { useCapacites } from '@/lib/capacites';
-import { REALTIME_TYPING_EMIT_INTERVAL_MS, REALTIME_TYPING_TTL_MS, type Capability } from '@app/shared';
+import {
+  REALTIME_TYPING_EMIT_INTERVAL_MS,
+  REALTIME_TYPING_TTL_MS,
+  type Capability,
+} from '@app/shared';
 import { ActionsBulle } from '@/components/messagerie/actions-bulle';
 import { PiedConversation } from '@/components/messagerie/pied-conversation';
 import { signalerFrappe } from '@/lib/temps-reel';
@@ -214,9 +218,12 @@ export function ConversationVivante({
   useEffect(() => {
     if (frappe === null) return;
     const reste = frappe.jusqua - Date.now();
-    const minuteur = setTimeout(() => {
-      setFrappe(null);
-    }, Math.max(reste, 0));
+    const minuteur = setTimeout(
+      () => {
+        setFrappe(null);
+      },
+      Math.max(reste, 0),
+    );
     return () => {
       clearTimeout(minuteur);
     };
@@ -422,7 +429,9 @@ export function ConversationVivante({
       })
       .catch((cause: unknown) => {
         notifyError(
-          cause instanceof ApiError ? cause.displayMessage : 'La réponse à la demande n’a pas pu partir.',
+          cause instanceof ApiError
+            ? cause.displayMessage
+            : 'La réponse à la demande n’a pas pu partir.',
         );
       })
       .finally(() => {
@@ -559,6 +568,10 @@ export function ConversationVivante({
    */
   const menu: MenuConversation = {
     profil: donnees.entete.profil ?? null,
+    ...(donnees.entete.profilLibelle === undefined
+      ? {}
+      : { profilLibelle: donnees.entete.profilLibelle }),
+    ...(donnees.entete.groupe === true ? { groupe: true } : {}),
     sourdine: donnees.conversationSourdine ?? false,
     menuOccupe: enVol,
     onSourdine: () => {
@@ -590,31 +603,31 @@ export function ConversationVivante({
   };
 
   const confirmerBlocage = (): void => {
-      const handle = donnees.conversationHandle ?? null;
-      if (handle === null || enVol) return;
-      setEnVol(true);
-      bloquerMembre(handle)
-        .then(() => {
-          notifySucces(`${donnees.entete.nom} est bloqué.`);
-          /**
-           * ON RESTE SUR LA CONVERSATION, qui change d'état (lot F2). Le serveur la
-           * garde listée pour celui qui a bloqué (`blockedByMe`) : on la relit, et le
-           * cadre « conversation bloquée » prend la place, avec son « Débloquer ».
-           * Avant, on partait sur la liste : la conversation disparaissait, et plus
-           * rien ne permettait de revenir sur le geste.
-           */
-          routeur.push(cible === null ? '/messages' : `/messages/${cible}`);
-          onRecharger();
-        })
-        .catch((cause: unknown) => {
-          notifyError(
-            cause instanceof ApiError ? cause.displayMessage : 'Le blocage n’a pas pu être posé.',
-          );
-        })
-        .finally(() => {
-          setEnVol(false);
-          setBlocageDemande(false);
-        });
+    const handle = donnees.conversationHandle ?? null;
+    if (handle === null || enVol) return;
+    setEnVol(true);
+    bloquerMembre(handle)
+      .then(() => {
+        notifySucces(`${donnees.entete.nom} est bloqué.`);
+        /**
+         * ON RESTE SUR LA CONVERSATION, qui change d'état (lot F2). Le serveur la
+         * garde listée pour celui qui a bloqué (`blockedByMe`) : on la relit, et le
+         * cadre « conversation bloquée » prend la place, avec son « Débloquer ».
+         * Avant, on partait sur la liste : la conversation disparaissait, et plus
+         * rien ne permettait de revenir sur le geste.
+         */
+        routeur.push(cible === null ? '/messages' : `/messages/${cible}`);
+        onRecharger();
+      })
+      .catch((cause: unknown) => {
+        notifyError(
+          cause instanceof ApiError ? cause.displayMessage : 'Le blocage n’a pas pu être posé.',
+        );
+      })
+      .finally(() => {
+        setEnVol(false);
+        setBlocageDemande(false);
+      });
   };
 
   /**
@@ -716,7 +729,9 @@ export function ConversationVivante({
           const place = IMAGES_MAX - images.length;
           const retenus = choisis.slice(0, Math.max(place, 0));
           if (retenus.length < choisis.length) {
-            notifyError(`Quatre images au plus par envoi : ${choisis.length - retenus.length} écartée(s).`);
+            notifyError(
+              `Quatre images au plus par envoi : ${choisis.length - retenus.length} écartée(s).`,
+            );
           }
           if (retenus.length === 0) return;
 

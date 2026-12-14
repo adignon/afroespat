@@ -153,7 +153,6 @@ export function ConnexionEquipe() {
       ) : null}
 
       {expiree && etape.nom === 'identifiants' ? <Bandeau ton="info" role="status">{MESSAGE_SESSION_EXPIREE}</Bandeau> : null}
-      {geste.message === null ? null : <Bandeau ton="attention" role="alert">{geste.message.texte}</Bandeau>}
 
       <Bouton type="submit" ton="sombre" plein disabled={!pret || geste.occupe}>
         {geste.occupe ? 'Un instant…' : etape.nom === 'enrolement' ? 'Activer et me connecter' : 'Continuer'}

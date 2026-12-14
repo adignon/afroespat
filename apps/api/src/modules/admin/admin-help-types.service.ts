@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@app/db';
 import type { AdminHelpTypeCreate, AdminHelpTypeUpdate } from '@app/shared';
@@ -70,12 +71,20 @@ export class AdminHelpTypesService {
     targetId: string,
     metadata: Record<string, unknown>,
   ) {
+    /**
+     * `audit_logs.target_id` est un UUID, et un type d'entraide a pour clé un CODE (`PAPERWORK`) : l'écrire tel quel
+     * faisait échouer l'insertion — donc la création, la modification et la suppression de TOUT type répondaient 500,
+     * sans rien écrire. L'identifiant d'audit est dérivé du code (stable : les lignes d'un même type se regroupent) et
+     * le code lui-même reste lisible dans les métadonnées.
+     */
+    const h = createHash('sha1').update(`help_type:${targetId}`).digest('hex');
+    const uuid = `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
     await this.audit.record(tx, {
       actor: { type: 'STAFF', id: staff.staffId },
       action,
       targetType: 'help_type',
-      targetId,
-      metadata: metadata as never,
+      targetId: uuid,
+      metadata: { code: targetId, ...metadata },
       ...(staff.ip === null ? {} : { ip: staff.ip }),
     });
   }

@@ -6,7 +6,7 @@ import { ApiError, memberApi } from '@/lib/api/index';
 import { z } from 'zod';
 import { useListeAPages } from '@/lib/use-liste-pages';
 import { chargerContactsSuivants } from './appels';
-import type { K05Data, LigneContact } from './data';
+import type { K05Data, LigneContact, OngletContacts } from './data';
 
 /**
  * ╔════════════════════════════════════════════════════════════════════════════╗
@@ -44,6 +44,8 @@ export function ContactsVivants({
   readonly children: (enrichies: K05Data) => ReactNode;
 }) {
   const [enVol, setEnVol] = useState(false);
+  /** L'onglet ouvert : un seul panneau à la fois (point 28 de l'audit). */
+  const [onglet, setOnglet] = useState<OngletContacts>('contacts');
 
   const appeler = useCallback(
     (promesse: Promise<unknown>, reussite: string, echec: string) => {
@@ -80,6 +82,8 @@ export function ContactsVivants({
     ...donnees,
     contacts: { ...donnees.contacts, liste: contacts, plus },
     contactsOccupe: enVol,
+    onglet,
+    onOnglet: setOnglet,
     demandesRecues: donnees.demandesRecues.map(
       (d): LigneContact => ({
         ...d,

@@ -164,7 +164,13 @@ export function useReseaux(filters: CommunityFilters = {}, kindFilter = 0): Rese
     if (g.cityName === null) {
       return 'Renseignez votre ville pour créer un réseau d’intérêt.';
     }
-    return `Les réseaux d’intérêt ouvrent à partir de ${g.required} membres à ${g.cityName} (${g.current} aujourd’hui).`;
+    /**
+     * LA PHRASE DU SEUIL (« ouvrent à partir de 50 membres à Cotonou (4 aujourd'hui) ») N'EST
+     * PLUS AFFICHÉE. Le porteur : « Pas besoin de ceci sur /reseaux. » Le serveur applique
+     * toujours le seuil (`creationGate`) et refuse la création sous le seuil ; seule
+     * l'explication est retirée de la page.
+     */
+    return null;
   }, [reponse]);
 
   /**

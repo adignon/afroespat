@@ -14,6 +14,7 @@ import {
 } from '@app/shared';
 import { ApiError, fetchMe, hasAccessToken, memberApi, resumeSession } from '@/lib/api/index';
 import { notifyError, notifySuccess } from '@/components/notifications';
+import { libelleType, useTypesEntraide } from '@/lib/types-entraide';
 import type { EditionProfil } from './data';
 
 /**
@@ -86,10 +87,15 @@ interface Formulaire {
   arrivee: string;
   statut: string;
   aide: boolean;
+  /** Les types d'aide choisis (`helpTypes`, cinq au plus). */
+  aides: string[];
   visible: boolean;
   /** « Apparaître dans les nouveaux arrivants » — `showAsNewcomer` (09 §2.4, vrai par défaut côté serveur). */
   nouveau: boolean;
 }
+
+/** `updateProfileSchema.helpTypes` : au plus cinq. La borne vit là-bas, elle est redite ici pour l'écran. */
+const AIDES_MAX = 5;
 
 const vide: Formulaire = {
   nom: '',
@@ -100,6 +106,7 @@ const vide: Formulaire = {
   arrivee: '',
   statut: '',
   aide: false,
+  aides: [],
   visible: false,
   nouveau: true,
 };
@@ -121,6 +128,7 @@ function depuisMe(me: MeResponse): Formulaire {
     arrivee: (me.user.arrivalDate ?? '').slice(0, 10),
     statut: me.profile?.occupationStatus ?? '',
     aide: me.profile?.availableToHelp ?? false,
+    aides: [...(me.profile?.helpTypes ?? [])],
     visible: me.profile?.isPublic ?? false,
     nouveau: me.profile?.showAsNewcomer ?? true,
   };
@@ -206,6 +214,8 @@ export function useEditionProfil(): {
   const [form, setForm] = useState<Formulaire>(vide);
   const [villes, setVilles] = useState<readonly PlacesCity[]>([]);
   const [envoi, setEnvoi] = useState(false);
+  /** Les types d'aide définis par les admins (`GET /help/types`) — re-rendus quand le serveur a répondu. */
+  const types = useTypesEntraide();
   /**
    * UN COMPTEUR, ET NON UN BOOLÉEN : il sert de clé de rechargement à l'écran
    * après un enregistrement réussi. Un booléen ne pourrait pas distinguer deux
@@ -330,6 +340,9 @@ export function useEditionProfil(): {
       profil['occupationStatus'] = form.statut;
     }
     if (form.aide !== depart.aide) profil['availableToHelp'] = form.aide;
+    if ([...form.aides].sort().join(',') !== [...depart.aides].sort().join(',')) {
+      profil['helpTypes'] = form.aides;
+    }
     if (form.visible !== depart.visible) profil['isPublic'] = form.visible;
     if (form.nouveau !== depart.nouveau) profil['showAsNewcomer'] = form.nouveau;
 
@@ -421,6 +434,29 @@ export function useEditionProfil(): {
     })),
     aide: form.aide,
     onAide: bascule('aide'),
+    aidesChoix: [
+      ...types
+        .filter((t) => t.active && t.profileSelectable)
+        .map((t) => ({ code: t.code, libelle: t.label })),
+      // Un type choisi autrefois puis retiré de la liste par les admins reste visible : le membre peut le décocher.
+      ...form.aides
+        .filter((c) => !types.some((t) => t.code === c && t.active && t.profileSelectable))
+        .map((c) => ({ code: c, libelle: libelleType(c) })),
+    ].map((t) => ({
+      ...t,
+      choisi: form.aides.includes(t.code),
+      onBasculer: (): void => {
+        setForm((f) => {
+          if (f.aides.includes(t.code)) return { ...f, aides: f.aides.filter((c) => c !== t.code) };
+          if (f.aides.length >= AIDES_MAX) {
+            notifyError(`Vous pouvez choisir ${String(AIDES_MAX)} types d’aide au plus.`);
+            return f;
+          }
+          return { ...f, aides: [...f.aides, t.code] };
+        });
+      },
+    })),
+    aidesMax: AIDES_MAX,
     visible: form.visible,
     onVisible: bascule('visible'),
     nouveau: form.nouveau,

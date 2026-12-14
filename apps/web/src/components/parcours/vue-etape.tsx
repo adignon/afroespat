@@ -55,23 +55,44 @@ export function EditeurChecklist({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       {items.length === 0 ? (
-        <div style={{ fontSize: '13px', color: C.gris }}>Aucun document listé pour cette étape.</div>
+        <div style={{ fontSize: '13px', color: C.gris }}>
+          Aucun document listé pour cette étape.
+        </div>
       ) : null}
       {items.map((item, i) => (
-        <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 0' }}>
+        <div
+          key={item.id}
+          style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 0' }}
+        >
           <Case
             cochee={item.isChecked}
             label={item.label}
-            onBascule={() => enregistrer(brut.map((b, k) => (k === i ? { ...b, isChecked: !b.isChecked } : b)))}
+            onBascule={() =>
+              enregistrer(brut.map((b, k) => (k === i ? { ...b, isChecked: !b.isChecked } : b)))
+            }
           />
-          <span style={{ flex: 1, fontSize: '14px', color: item.isChecked ? C.grisClair : C.texte, textDecoration: item.isChecked ? 'line-through' : 'none' }}>
+          <span
+            style={{
+              flex: 1,
+              fontSize: '14px',
+              color: item.isChecked ? C.grisClair : C.texte,
+              textDecoration: item.isChecked ? 'line-through' : 'none',
+            }}
+          >
             {item.label}
           </span>
           <button
             type="button"
             aria-label={`Retirer « ${item.label} »`}
             onClick={() => enregistrer(brut.filter((_, k) => k !== i))}
-            style={{ border: 'none', background: 'none', color: C.jalon, cursor: 'pointer', display: 'flex', padding: 0 }}
+            style={{
+              border: 'none',
+              background: 'none',
+              color: C.jalon,
+              cursor: 'pointer',
+              display: 'flex',
+              padding: 0,
+            }}
           >
             <Icone d={ICONES.poubelle} taille={14} />
           </button>
@@ -80,7 +101,14 @@ export function EditeurChecklist({
       {items.length >= CHECKLIST_MAX_ITEMS ? null : (
         <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', marginTop: '6px' }}>
           <div style={{ flex: 1 }}>
-            <Champ id={`doc-${etape.id}`} etiquette="Ajouter un document" valeur={nouveau} maxLength={CHECKLIST_LABEL_MAX} onChange={setNouveau} placeholder="Ex. Passeport valide" />
+            <Champ
+              id={`doc-${etape.id}`}
+              etiquette="Ajouter un document"
+              valeur={nouveau}
+              maxLength={CHECKLIST_LABEL_MAX}
+              onChange={setNouveau}
+              placeholder="Ex. Passeport valide"
+            />
           </div>
           <Bouton
             compact
@@ -94,7 +122,9 @@ export function EditeurChecklist({
           </Bouton>
         </div>
       )}
-      <div style={{ fontSize: '12px', color: C.gris, marginTop: '4px' }}>{parcours.meta.checklistNotice}</div>
+      <div style={{ fontSize: '12px', color: C.gris, marginTop: '4px' }}>
+        {parcours.meta.checklistNotice}
+      </div>
       <Avis texte={geste.erreur} ton="erreur" />
       <LevelInvitation details={geste.niveau} onClose={geste.effacer} />
     </div>
@@ -116,21 +146,40 @@ function Notes({
   const sale = texte !== (etape.notes ?? '');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <ZoneTexte id={`notes-${etape.id}`} etiquette="Mes notes" valeur={texte} maxLength={JOURNEY_NOTES_MAX} lignes={5} onChange={(v) => { setTexte(v); setOk(false); }} aide="Visibles par vous seul·e. Elles sont chiffrées et ne sont jamais partagées, même avec votre équipe." />
+      <ZoneTexte
+        id={`notes-${etape.id}`}
+        etiquette="Mes notes"
+        valeur={texte}
+        maxLength={JOURNEY_NOTES_MAX}
+        lignes={5}
+        onChange={(v) => {
+          setTexte(v);
+          setOk(false);
+        }}
+        aide="Visibles par vous seul·e. Elles sont chiffrées et ne sont jamais partagées, même avec votre équipe."
+      />
       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
         <Bouton
           compact
           disabled={geste.occupe || !sale}
           onClick={() =>
             void geste.executer(async () => {
-              onParcours(await updateStep(parcours.journey.id, etape.id, { notes: texte.trim() === '' ? null : texte.trim() }));
+              onParcours(
+                await updateStep(parcours.journey.id, etape.id, {
+                  notes: texte.trim() === '' ? null : texte.trim(),
+                }),
+              );
               setOk(true);
             })
           }
         >
           Enregistrer la note
         </Bouton>
-        {ok ? <span role="status" style={{ fontSize: '12.5px', color: C.vert, fontWeight: 700 }}>Enregistré</span> : null}
+        {ok ? (
+          <span role="status" style={{ fontSize: '12.5px', color: C.vert, fontWeight: 700 }}>
+            Enregistré
+          </span>
+        ) : null}
       </div>
       <Avis texte={geste.erreur} ton="erreur" />
     </div>
@@ -150,14 +199,49 @@ function Echeance({
   const geste = useGeste();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <Champ id={`echeance-${etape.id}`} etiquette="Échéance" type="date" valeur={date} onChange={setDate} aide={etape.dueDateManual === true ? 'Saisie à la main : le rétro-planning ne la modifie plus.' : 'Calculée à partir de votre date d’arrivée cible.'} />
+      <Champ
+        id={`echeance-${etape.id}`}
+        etiquette="Échéance"
+        type="date"
+        valeur={date}
+        onChange={setDate}
+        aide={
+          etape.dueDateManual === true
+            ? 'Saisie à la main : le rétro-planning ne la modifie plus.'
+            : 'Calculée à partir de votre date d’arrivée cible.'
+        }
+      />
       {/* flexWrap : « Fixer l'échéance » + « Rendre au rétro-planning » débordaient la fenêtre sous 390 px (388 px pour 360) — défaut révélé par la batterie e2e. */}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <Bouton compact disabled={geste.occupe || date === (etape.dueDate?.slice(0, 10) ?? '') || date === ''} onClick={() => void geste.executer(async () => { onParcours(await updateStep(parcours.journey.id, etape.id, { dueDate: date })); }, { majPanneau: true })}>
+        <Bouton
+          compact
+          disabled={geste.occupe || date === (etape.dueDate?.slice(0, 10) ?? '') || date === ''}
+          onClick={() =>
+            void geste.executer(
+              async () => {
+                onParcours(await updateStep(parcours.journey.id, etape.id, { dueDate: date }));
+              },
+              { majPanneau: true },
+            )
+          }
+        >
           Fixer l’échéance
         </Bouton>
         {etape.dueDateManual === true ? (
-          <Bouton compact ton="calme" disabled={geste.occupe} onClick={() => void geste.executer(async () => { onParcours(await updateStep(parcours.journey.id, etape.id, { dueDate: null })); setDate(''); }, { majPanneau: true })}>
+          <Bouton
+            compact
+            ton="calme"
+            disabled={geste.occupe}
+            onClick={() =>
+              void geste.executer(
+                async () => {
+                  onParcours(await updateStep(parcours.journey.id, etape.id, { dueDate: null }));
+                  setDate('');
+                },
+                { majPanneau: true },
+              )
+            }
+          >
             Rendre au rétro-planning
           </Bouton>
         ) : null}
@@ -169,7 +253,8 @@ function Echeance({
 
 function VueEtapeInterne({ compact }: { readonly compact: boolean }) {
   const params = useParams<{ etape?: string }>();
-  const demandee = typeof params.etape === 'string' && UUID.test(params.etape) ? params.etape : null;
+  const demandee =
+    typeof params.etape === 'string' && UUID.test(params.etape) ? params.etape : null;
   return (
     <Chargeur
       enfants={(parcours, vue) => {
@@ -181,7 +266,10 @@ function VueEtapeInterne({ compact }: { readonly compact: boolean }) {
           parcours.steps.find((s) => s.id === demandee) ??
           parcours.steps.find((s) => s.id === parcours.journey.currentStepId) ??
           parcours.steps[0];
-        const suivante = etape === undefined ? undefined : parcours.steps.find((s) => s.position > etape.position && s.status !== 'DONE');
+        const suivante =
+          etape === undefined
+            ? undefined
+            : parcours.steps.find((s) => s.position > etape.position && s.status !== 'DONE');
         const proprietaire = parcours.viewerRole === 'OWNER';
         const corps = (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -190,43 +278,102 @@ function VueEtapeInterne({ compact }: { readonly compact: boolean }) {
               <div style={{ ...carte(20), color: C.gris }}>Ce parcours n’a pas d’étape.</div>
             ) : (
               <>
-                <article style={{ background: '#FDF6F1', border: `1.5px solid ${C.orangePale}`, borderRadius: '22px', padding: compact ? '16px' : '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <article
+                  style={{
+                    background: '#FDF6F1',
+                    border: `1.5px solid ${C.orangePale}`,
+                    borderRadius: '22px',
+                    padding: compact ? '16px' : '20px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                  }}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ flex: 1, fontSize: '16px', fontWeight: 800 }}>Étape {etape.position} · {etape.title}</div>
+                    <div style={{ flex: 1, fontSize: '16px', fontWeight: 800 }}>
+                      Étape {etape.position} · {etape.title}
+                    </div>
                     {etatPastille(etape)}
                   </div>
                   <CorpsEtape parcours={parcours} etape={etape} onParcours={onParcours} detail />
                 </article>
                 {proprietaire ? (
                   <>
-                    <div style={{ ...carte(18), display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div
+                      style={{
+                        ...carte(18),
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px',
+                      }}
+                    >
                       <Etiquette>ÉCHÉANCE</Etiquette>
                       <Echeance parcours={parcours} etape={etape} onParcours={onParcours} />
                     </div>
-                    <div style={{ ...carte(18), display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div
+                      style={{
+                        ...carte(18),
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px',
+                      }}
+                    >
                       <Etiquette>MES NOTES</Etiquette>
-                      <Notes key={etape.id} parcours={parcours} etape={etape} onParcours={onParcours} />
+                      <Notes
+                        key={etape.id}
+                        parcours={parcours}
+                        etape={etape}
+                        onParcours={onParcours}
+                      />
                     </div>
-                    <div style={{ ...carte(18), display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div
+                      style={{
+                        ...carte(18),
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px',
+                      }}
+                    >
                       <Etiquette>DOCUMENTS À RÉUNIR</Etiquette>
                       <EditeurChecklist parcours={parcours} etape={etape} onParcours={onParcours} />
                     </div>
                     <div>
-                      <Bouton ton="contour" compact onClick={() => ouvrirFeuille('signaler', etape.id)}>
+                      <Bouton
+                        ton="contour"
+                        compact
+                        onClick={() => ouvrirFeuille('signaler', etape.id)}
+                      >
                         Signaler une erreur dans ce modèle
                       </Bouton>
                     </div>
                   </>
                 ) : null}
                 {parcours.journey.groupConversationId === null ? null : (
-                  <Link href={`/parcours/${parcours.journey.id}/discussion`} style={{ ...carte(16), display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', color: C.texte, fontSize: '14px', fontWeight: 700 }}>
+                  <Link
+                    href={`/messages/${parcours.journey.groupConversationId}`}
+                    style={{
+                      ...carte(16),
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      textDecoration: 'none',
+                      color: C.texte,
+                      fontSize: '14px',
+                      fontWeight: 700,
+                    }}
+                  >
                     <Icone d={ICONES.discussion} /> Ouvrir la discussion du parcours
                   </Link>
                 )}
                 {suivante === undefined ? null : (
-                  <Link href={`/parcours/${parcours.journey.id}/etapes/${suivante.id}`} style={{ ...carte(16), textDecoration: 'none', color: C.texte }}>
+                  <Link
+                    href={`/parcours/${parcours.journey.id}/etapes/${suivante.id}`}
+                    style={{ ...carte(16), textDecoration: 'none', color: C.texte }}
+                  >
                     <Etiquette>ÉTAPE SUIVANTE</Etiquette>
-                    <div style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>Étape {suivante.position} · {suivante.title}</div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>
+                      Étape {suivante.position} · {suivante.title}
+                    </div>
                   </Link>
                 )}
               </>

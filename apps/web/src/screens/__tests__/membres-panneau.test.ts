@@ -40,21 +40,29 @@ describe('les planches de l’onglet « Membres »', () => {
     });
   }
 
-  it('sur ordinateur la rangée est inversée : la liste à droite, « RÔLES · À PROPOS » à gauche', () => {
+  it('sur ordinateur la colonne « RÔLES · À PROPOS » est retirée : la liste prend toute la largeur', () => {
+    // Le porteur : « Sur web la section "Rôle" et "À propos" ne sont pas nécessaires. »
     for (const nom of ['membres', 'adminmembres']) {
       const jsx = lire(nom);
-      expect(jsx, nom).toContain('flexDirection: "row-reverse"');
-      expect(jsx, nom).not.toContain('<aside style={{ width: "300px"');
-      expect(jsx.indexOf('<PanneauMembres'), `${nom} : la liste précède la colonne dans le DOM`).toBeLessThan(
-        jsx.indexOf('<aside'),
-      );
+      expect(jsx, nom).not.toContain('>RÔLES<');
+      expect(jsx, nom).not.toContain('>À PROPOS<');
+      expect(jsx, nom).not.toContain('<aside');
+      expect(jsx, nom).not.toContain('flexDirection: "row-reverse"');
+      expect(jsx, nom).toContain('<PanneauMembres');
     }
   });
 
   it('le mouvement est celui de la table (panelAdvance, 240 ms) et il est coupé sous reduced-motion', () => {
     const css = readFileSync(resolve(__dirname, '..', '..', 'app', 'globals.css'), 'utf8');
-    expect(css).toMatch(/\[data-membres-vue='profil'\]\s*\{\s*animation: dp-panel-advance 240ms cubic-bezier\(0\.16, 1, 0\.3, 1\) both;/);
-    const ui = readFileSync(resolve(__dirname, '..', '..', '..', '..', '..', 'packages', 'ui', 'src', 'styles.css'), 'utf8');
-    expect(ui).toMatch(/prefers-reduced-motion: reduce[\s\S]*animation-duration: 0\.01ms !important/);
+    expect(css).toMatch(
+      /\[data-membres-vue='profil'\]\s*\{\s*animation: dp-panel-advance 240ms cubic-bezier\(0\.16, 1, 0\.3, 1\) both;/,
+    );
+    const ui = readFileSync(
+      resolve(__dirname, '..', '..', '..', '..', '..', 'packages', 'ui', 'src', 'styles.css'),
+      'utf8',
+    );
+    expect(ui).toMatch(
+      /prefers-reduced-motion: reduce[\s\S]*animation-duration: 0\.01ms !important/,
+    );
   });
 });

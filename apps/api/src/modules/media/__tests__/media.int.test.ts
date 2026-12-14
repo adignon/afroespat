@@ -105,7 +105,7 @@ function crc32(buf: Buffer): number {
     c ^= byte;
     for (let k = 0; k < 8; k += 1) c = (c & 1) !== 0 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
   }
-  return (~c) >>> 0;
+  return ~c >>> 0;
 }
 
 function pngChunk(type: string, data: Buffer): Buffer {
@@ -144,8 +144,7 @@ describe('envoi de média (00 §8.1–§8.3, 01 §4.2)', () => {
   let countryId: string;
 
   /** Où `FakeStorageProvider` écrit : le test doit regarder au même endroit. */
-  const storageRoot =
-    process.env.STORAGE_FAKE_DIR ?? join(tmpdir(), 'afroespat-dev-storage');
+  const storageRoot = process.env.STORAGE_FAKE_DIR ?? join(tmpdir(), 'afroespat-dev-storage');
 
   /** Le chemin sur disque d'un média, depuis l'URL que l'API a rendue. */
   function cheminDe(media: MediaResponse): string {
@@ -495,6 +494,15 @@ describe('envoi de média (00 §8.1–§8.3, 01 §4.2)', () => {
     expect(avatar.status).toBe(200);
   });
 
+  it('un L0 dépose l’image d’un message — la conversation décide ensuite, pas le dépôt', async () => {
+    const { token } = await membre('L0');
+    const ok = await envoyer(token, 'MESSAGE', jpegAvecExif(), 'photo.jpg', 'image/jpeg');
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    // Les genres plus exigeants restent fermés : le plancher de la route n'a rien ouvert d'autre.
+    const refuse = await envoyer(token, 'GUIDE', jpegAvecExif(), 'photo.jpg', 'image/jpeg');
+    expect(refuse.status).toBe(403);
+  });
+
   /**
    * LES GENRES QUE LE SERVEUR SEUL PRODUIT sont fermés à la route, et le schéma
    * de corps est la première barrière. `LOGO` relève de l'ÉQUIPE (14 §5), et
@@ -697,18 +705,15 @@ describe('envoi de média (00 §8.1–§8.3, 01 §4.2)', () => {
     expect(JSON.stringify(annonce.body)).toContain(photo1.url);
 
     // Et la règle tient toujours : sans photo, une OFFRE est refusée.
-    const sansPhoto = await request(server())
-      .post('/v1/housing')
-      .set('authorization', auth)
-      .send({
-        kind: 'RENT',
-        title: 'Studio sans la moindre photo',
-        description:
-          'Studio clair de 22 m2, proche des transports, charges comprises. Disponible tout de suite, bail d un an renouvelable.',
-        cityId: city.id,
-        priceCents: 75_000,
-        photoAssetIds: [],
-      });
+    const sansPhoto = await request(server()).post('/v1/housing').set('authorization', auth).send({
+      kind: 'RENT',
+      title: 'Studio sans la moindre photo',
+      description:
+        'Studio clair de 22 m2, proche des transports, charges comprises. Disponible tout de suite, bail d un an renouvelable.',
+      cityId: city.id,
+      priceCents: 75_000,
+      photoAssetIds: [],
+    });
     expect(sansPhoto.status).toBe(400);
 
     const justificatif = (await envoyer(token, 'PROOF', PDF, 'sirene.pdf', 'application/pdf'))
