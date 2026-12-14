@@ -49,6 +49,7 @@ import { K02_SOI_SANS_GESTES } from './adaptations/profil-soi-sans-gestes.mjs';
 import { ADAPTATIONS_NOTIFICATIONS_MOBILE, AJOUTS_NOTIFICATIONS_MOBILE } from './adaptations/notifications-mobile.mjs';
 import { ADAPTATIONS_PROFIL_MOBILE, AJOUTS_PROFIL_MOBILE } from './adaptations/profil-mobile-champs.mjs';
 import { ADAPTATIONS_PROFIL_AIDES, AJOUTS_PROFIL_AIDES } from './adaptations/profil-aides.mjs';
+import { ADAPTATIONS_COMPTE_NAV_MOBILE, AJOUTS_COMPTE_NAV_MOBILE } from './adaptations/nav-compte-mobile.mjs';
 import { ADAPTATIONS_EVENEMENT_MOBILE, AJOUTS_EVENEMENT_MOBILE } from './adaptations/evenement-mobile-champs.mjs';
 import { ADAPTATIONS_RESEAU_MOBILE } from './adaptations/reseau-mobile-champs.mjs';
 import { ADAPTATIONS_AIDER_MOBILE } from './adaptations/aider-mobile-tri.mjs';
@@ -18514,6 +18515,9 @@ function adaptFields(jsx, section) {
     ...ADAPTATIONS_MESSAGERIE_LOT3,
     // Réseau : plus de cartes « Rôles » ni « À propos » à droite (tools/adaptations/reseau-colonne.mjs).
     ...ADAPTATIONS_RESEAU_COLONNE,
+    // Compte, mobile : les rubriques deviennent de vrais liens sur K01 à K10. EN DERNIER : l'en-tête mobile est complété
+    // par les adaptations de navigation ci-dessus (tools/adaptations/nav-compte-mobile.mjs).
+    ...ADAPTATIONS_COMPTE_NAV_MOBILE,
   ]) {
     /**
      * `['*']` — LA TRANSFORMATION VAUT POUR TOUS LES ÉCRANS.
@@ -19792,6 +19796,7 @@ const AJOUTS = {
   ...AJOUTS_NOTIFICATIONS_MOBILE,
   ...AJOUTS_PROFIL_MOBILE,
   ...AJOUTS_PROFIL_AIDES,
+  ...AJOUTS_COMPTE_NAV_MOBILE,
   ...AJOUTS_EVENEMENT_MOBILE,
   ...AJOUTS_BOUTONS_INERTES,
   ...AJOUTS_SERVICES_VIVANT,
