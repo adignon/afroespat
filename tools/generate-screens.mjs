@@ -5071,6 +5071,39 @@ const A01_COMPOSEUR_CHAMP = {
 };
 
 /**
+ * LE COMPOSEUR DU FIL, SUR TÉLÉPHONE : LE CADRE « PARTAGER AVEC LA DIASPORA… » OUVRE LE COMPOSEUR.
+ *
+ * Le porteur : « Sur mobile, l'input de partage dans le fil d'actualité ne marche pas. » MESURÉ : à 390 px, ce cadre
+ * n'était qu'un `<div>` gris portant un texte — ni champ, ni bouton « Publier » ; seules les trois icônes (sondage,
+ * guide, image) répondaient. L'adaptation de 1440 px (`A01_COMPOSEUR_CHAMP`) cherche le texte « Que voulez-vous
+ * partager avec la diaspora ? », que la planche mobile n'écrit pas : elle ne s'y appliquait jamais.
+ *
+ * Le composeur de 390 px existe, avec son champ, ses types et « Publier » : `/publications/nouvelle` (A01N). Le texte
+ * du cadre devient un lien couvrant le cadre ; les trois icônes, qui le suivent dans le DOM, restent au-dessus et
+ * gardent leur geste.
+ */
+const A01_COMPOSEUR_MOBILE = {
+  screens: ['A01'],
+  nom: 'A01_COMPOSEUR_MOBILE',
+  why: 'Sur téléphone, le cadre « Partager avec la diaspora… » ouvre le composeur plein écran : c’était un <div> sans champ ni bouton.',
+  provides: [],
+  apply(jsx) {
+    const texte = 'Partager avec la diaspora…<button type="button" data-modal-open="A01S"';
+    const i = jsx.indexOf(texte);
+    if (i === -1) return { jsx, applied: false };
+    const lien =
+      '<Link href="/publications/nouvelle" data-composeur-ouvrir="" aria-label="Écrire une publication" ' +
+      'style={{ position: "absolute", top: "0", left: "0", right: "0", bottom: "0", display: "block", ' +
+      'padding: "12px 134px 12px 14px", borderRadius: "16px", color: "inherit", textDecoration: "none", ' +
+      'fontSize: "13.5px" }}>Partager avec la diaspora…</Link>';
+    return {
+      jsx: jsx.slice(0, i) + lien + '<button type="button" data-modal-open="A01S"' + jsx.slice(i + texte.length),
+      applied: true,
+    };
+  },
+};
+
+/**
  * ╔════════════════════════════════════════════════════════════════════════════╗
  * ║ LE COMPOSEUR GARNI — « ça doit se présenter comme sur A01·S »            ║
  * ╚════════════════════════════════════════════════════════════════════════════╝
@@ -18124,6 +18157,7 @@ function adaptFields(jsx, section) {
     A01C_CHAMP,
     A01C_REPONSE_MOBILE,
     A01_COMPOSEUR_CHAMP,
+    A01_COMPOSEUR_MOBILE,
     A01_COMPOSEUR_IMAGE,
     A01_COMPOSEUR_PUBLIER,
     A01_PIECES_JOINTES,
