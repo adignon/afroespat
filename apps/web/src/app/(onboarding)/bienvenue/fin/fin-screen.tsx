@@ -9,7 +9,8 @@ import { ScreenFrames } from '@/screens/frames';
 import { FlowError } from '@/screens/onboarding/flow-error';
 import { LevelInvitation } from '@/components/level-invitation';
 import { listJourneys } from '@/screens/parcours/api';
-import { hasAccessToken, resumeSession } from '@/lib/api/index';
+import { fetchMe, hasAccessToken, resumeSession } from '@/lib/api/index';
+import { advanceOnboarding } from '@/lib/api';
 import { LIEU_INCONNU, chargerAtterrissage, type LieuAtterrissage } from '@/screens/onboarding/atterrissage';
 import { PARCOURS_INCONNU, type ParcoursPret } from '@/screens/onboarding/data';
 
@@ -49,6 +50,30 @@ import { PARCOURS_INCONNU, type ParcoursPret } from '@/screens/onboarding/data';
  * variantes sont des atterrissages complets, et un écran vide au dernier écran
  * d'une inscription serait bien pire — c'est le piège des cinq pages blanches.
  */
+/**
+ * ╔════════════════════════════════════════════════════════════════════════════╗
+ * ║ SORTIR DE L'INSCRIPTION, C'EST L'AVOIR TERMINÉE — ENREGISTRÉE, PUIS RELUE  ║
+ * ╚════════════════════════════════════════════════════════════════════════════╝
+ *
+ * Le porteur : « Quand on clique sur "Aller à l'accueil" ou "Commencer", rien ne bouge. » CAUSE (mesurée dans les
+ * journaux de production) : l'étape 6 n'était jamais envoyée — ces deux boutons naviguaient sans la poster, et seul
+ * « Continuer » des écrans précédents le faisait. Le compte restait à l'étape 5, donc « inachevé » : la garde de session
+ * (qui ramène un compte inachevé à son écran d'inscription) renvoyait aussitôt le membre ici. Le clic partait, la page
+ * revenait, et rien ne semblait bouger.
+ *
+ * Il faut donc ENREGISTRER l'étape 6, puis RELIRE `/me` (`force`) : la copie en mémoire dit encore « inachevé », et la
+ * garde de l'application la lirait telle quelle. Un échec n'empêche pas d'avancer : l'API reste le juge, et la garde
+ * ramènera le membre ici s'il n'était vraiment pas terminé.
+ */
+async function terminerOnboarding(): Promise<void> {
+  try {
+    await advanceOnboarding(6);
+    await fetchMe({ force: true });
+  } catch {
+    /* voir ci-dessus */
+  }
+}
+
 export function FinScreen({ withJourney }: { readonly withJourney: boolean }) {
   // Écran 6 : le dernier. `onContinue` y marque l'onboarding terminé.
   const { vals, error, levelRequired, dismissLevelRequired } = useOnboardingFlow(6);
@@ -116,7 +141,10 @@ export function FinScreen({ withJourney }: { readonly withJourney: boolean }) {
    */
   const onCommencer = useCallback((): void => {
     if (parcours.id === null) return;
-    router.push(`/parcours/${parcours.id}`);
+    const id = parcours.id;
+    void terminerOnboarding().then(() => {
+      router.push(`/parcours/${id}`);
+    });
   }, [parcours.id, router]);
 
   /**
@@ -163,6 +191,7 @@ export function FinScreen({ withJourney }: { readonly withJourney: boolean }) {
         router.push(`/connexion?suite=${encodeURIComponent('/accueil')}`);
         return;
       }
+      await terminerOnboarding();
       router.push('/accueil');
     })();
   }, [router]);

@@ -253,7 +253,11 @@ describe('administration (15)', () => {
     });
     franceCountryId = france.id;
 
-    const cities = await prisma.city.findMany({ orderBy: { slug: 'asc' }, take: 2, select: { id: true } });
+    const cities = await prisma.city.findMany({
+      orderBy: { slug: 'asc' },
+      take: 2,
+      select: { id: true },
+    });
     cityId = (cities[0] as { id: string }).id;
     otherCityId = (cities[1] as { id: string }).id;
 
@@ -302,7 +306,9 @@ describe('administration (15)', () => {
         .get('/v1/admin/pro-profiles?status=APPROVED')
         .set('cookie', staff.cookie)
         .expect(200);
-      expect((approvedList.body as PageBody<{ id: string }>).items.map((i) => i.id)).toContain(approved);
+      expect((approvedList.body as PageBody<{ id: string }>).items.map((i) => i.id)).toContain(
+        approved,
+      );
     });
 
     it('le justificatif est visible de l’équipe, et le compteur de vues ne l’est pas', async () => {
@@ -333,7 +339,10 @@ describe('administration (15)', () => {
         .set('cookie', staff.cookie)
         .send({ note: 'Justificatif conforme, SIRET vérifié.' })
         .expect(201);
-      expect(res.body).toMatchObject({ verificationStatus: 'APPROVED', decidedByStaffId: staff.staffId });
+      expect(res.body).toMatchObject({
+        verificationStatus: 'APPROVED',
+        decidedByStaffId: staff.staffId,
+      });
 
       const row = await prisma.proProfile.findUniqueOrThrow({
         where: { id },
@@ -358,7 +367,9 @@ describe('administration (15)', () => {
         note: 'Justificatif conforme, SIRET vérifié.',
       });
 
-      const events = await prisma.domainEvent.findMany({ where: { aggregateId: id, type: 'pro.approved' } });
+      const events = await prisma.domainEvent.findMany({
+        where: { aggregateId: id, type: 'pro.approved' },
+      });
       expect(events).toHaveLength(1);
 
       // L'historique est reconstitué depuis `audit_logs`.
@@ -392,7 +403,9 @@ describe('administration (15)', () => {
 
       const trace = await auditRows(id, AUDIT_ACTIONS.proRejected);
       expect(trace[0]?.metadata).toMatchObject({ reason, after: 'REJECTED' });
-      const events = await prisma.domainEvent.findMany({ where: { aggregateId: id, type: 'pro.rejected' } });
+      const events = await prisma.domainEvent.findMany({
+        where: { aggregateId: id, type: 'pro.rejected' },
+      });
       expect(events).toHaveLength(1);
     });
 
@@ -454,10 +467,14 @@ describe('administration (15)', () => {
         where: { key: COMMUNITY_CITY_THRESHOLD_SETTING_KEY },
       });
       seuilMisDeCote = ligne === null ? null : { value: ligne.value };
-      await prisma.systemSetting.deleteMany({ where: { key: COMMUNITY_CITY_THRESHOLD_SETTING_KEY } });
+      await prisma.systemSetting.deleteMany({
+        where: { key: COMMUNITY_CITY_THRESHOLD_SETTING_KEY },
+      });
     });
     afterAll(async () => {
-      await prisma.systemSetting.deleteMany({ where: { key: COMMUNITY_CITY_THRESHOLD_SETTING_KEY } });
+      await prisma.systemSetting.deleteMany({
+        where: { key: COMMUNITY_CITY_THRESHOLD_SETTING_KEY },
+      });
       if (seuilMisDeCote !== null) {
         await prisma.systemSetting.create({
           data: { key: COMMUNITY_CITY_THRESHOLD_SETTING_KEY, value: seuilMisDeCote.value as never },
@@ -470,11 +487,17 @@ describe('administration (15)', () => {
 
     it('rend à un rôle sans droit d’écriture uniquement les clés qu’il peut régler, jamais les CIDR', async () => {
       const staff = await as('SUPPORT');
-      const res = await request(httpServer(app)).get('/v1/admin/settings').set('cookie', staff.cookie).expect(200);
+      const res = await request(httpServer(app))
+        .get('/v1/admin/settings')
+        .set('cookie', staff.cookie)
+        .expect(200);
       const keys = (res.body as { items: { key: string }[] }).items.map((i) => i.key);
       expect(keys).not.toContain('admin_allowed_cidrs');
       expect(keys).toEqual([]);
-      await request(httpServer(app)).get('/v1/admin/settings/admin_allowed_cidrs').set('cookie', staff.cookie).expect(403);
+      await request(httpServer(app))
+        .get('/v1/admin/settings/admin_allowed_cidrs')
+        .set('cookie', staff.cookie)
+        .expect(403);
     });
 
     it('rend toutes les clés du registre, défaut du code compris', async () => {
@@ -483,7 +506,8 @@ describe('administration (15)', () => {
         .get('/v1/admin/settings')
         .set('cookie', staff.cookie)
         .expect(200);
-      const items = (res.body as { items: { key: string; value: unknown; isDefault: boolean }[] }).items;
+      const items = (res.body as { items: { key: string; value: unknown; isDefault: boolean }[] })
+        .items;
       expect(items.map((i) => i.key).sort()).toEqual([...SETTING_KEYS].sort());
 
       // Les trois clés que la priorité de livraison nomme.
@@ -543,7 +567,9 @@ describe('administration (15)', () => {
         (body.error.details as { fields: { path: string }[] }).fields.map((f) => f.path),
       ).toContain('value.maxCents');
       // Rien n'a été écrit.
-      expect(await prisma.systemSetting.findUnique({ where: { key: 'housing.price_bounds' } })).toBeNull();
+      expect(
+        await prisma.systemSetting.findUnique({ where: { key: 'housing.price_bounds' } }),
+      ).toBeNull();
     });
 
     /**
@@ -563,7 +589,9 @@ describe('administration (15)', () => {
         .send({ value: { SCAM_TERMS: 0.9 } })
         .expect(403);
       expect((refused.body as ErrorBody).error.code).toBe('STAFF_ROLE_REQUIRED');
-      expect(await prisma.systemSetting.findUnique({ where: { key: 'housing.risk_weights' } })).toBeNull();
+      expect(
+        await prisma.systemSetting.findUnique({ where: { key: 'housing.risk_weights' } }),
+      ).toBeNull();
 
       // La même route, une autre clé : permise.
       await request(httpServer(app))
@@ -585,7 +613,8 @@ describe('administration (15)', () => {
     it('une clé absente du registre est refusée (404), en lecture comme en écriture', async () => {
       const staff = await as('SUPER_ADMIN');
       for (const method of ['get', 'put'] as const) {
-        const res = await request(httpServer(app))[method]('/v1/admin/settings/moderation.threshold')
+        const res = await request(httpServer(app))
+          [method]('/v1/admin/settings/moderation.threshold')
           .set('cookie', staff.cookie)
           .send(method === 'put' ? { value: 1 } : undefined)
           .expect(404);
@@ -609,11 +638,17 @@ describe('administration (15)', () => {
         .get(`/v1/admin/settings/${MODERATION_THRESHOLDS_SETTING_KEY}`)
         .set('cookie', staff.cookie)
         .expect(200);
-      expect((generic.body as { value: { dismissedStreak: number } }).value.dismissedStreak).toBe(12);
+      expect((generic.body as { value: { dismissedStreak: number } }).value.dismissedStreak).toBe(
+        12,
+      );
 
       // Et le schéma est le même : un seuil de blocage inférieur au seuil de file
       // est refusé par les DEUX portes.
-      const bad = { ...MODERATION_THRESHOLD_DEFAULTS, housingRiskBlock: 0.1, housingRiskQueue: 0.9 };
+      const bad = {
+        ...MODERATION_THRESHOLD_DEFAULTS,
+        housingRiskBlock: 0.1,
+        housingRiskQueue: 0.9,
+      };
       await request(httpServer(app))
         .put('/v1/admin/moderation/settings')
         .set('cookie', staff.cookie)
@@ -703,10 +738,38 @@ describe('administration (15)', () => {
 
       await prisma.auditLog.createMany({
         data: [
-          { id: newId(), actorType: 'STAFF', actorId: a.staffId, action: `t.x_${run}`, targetType: 'test', targetId: target },
-          { id: newId(), actorType: 'STAFF', actorId: b.staffId, action: `t.x_${run}`, targetType: 'test', targetId: target },
-          { id: newId(), actorType: 'STAFF', actorId: a.staffId, action: `t.y_${run}`, targetType: 'test', targetId: target },
-          { id: newId(), actorType: 'STAFF', actorId: a.staffId, action: `t.x_${run}`, targetType: 'test', targetId: other },
+          {
+            id: newId(),
+            actorType: 'STAFF',
+            actorId: a.staffId,
+            action: `t.x_${run}`,
+            targetType: 'test',
+            targetId: target,
+          },
+          {
+            id: newId(),
+            actorType: 'STAFF',
+            actorId: b.staffId,
+            action: `t.x_${run}`,
+            targetType: 'test',
+            targetId: target,
+          },
+          {
+            id: newId(),
+            actorType: 'STAFF',
+            actorId: a.staffId,
+            action: `t.y_${run}`,
+            targetType: 'test',
+            targetId: target,
+          },
+          {
+            id: newId(),
+            actorType: 'STAFF',
+            actorId: a.staffId,
+            action: `t.x_${run}`,
+            targetType: 'test',
+            targetId: other,
+          },
         ],
       });
 
@@ -714,21 +777,34 @@ describe('administration (15)', () => {
         .get(`/v1/admin/audit?actor=${a.staffId}&action=t.x_${run}&target=${target}`)
         .set('cookie', a.cookie)
         .expect(200);
-      const items = (res.body as PageBody<{ actorId: string; action: string; targetId: string }>).items;
+      const items = (res.body as PageBody<{ actorId: string; action: string; targetId: string }>)
+        .items;
       expect(items).toHaveLength(1);
-      expect(items[0]).toMatchObject({ actorId: a.staffId, action: `t.x_${run}`, targetId: target });
+      expect(items[0]).toMatchObject({
+        actorId: a.staffId,
+        action: `t.x_${run}`,
+        targetId: target,
+      });
 
       // Un acteur `SYSTEM` se filtre par son TYPE : il n'a pas d'identifiant.
       await prisma.auditLog.create({
-        data: { id: newId(), actorType: 'SYSTEM', action: `t.sys_${run}`, targetType: 'test', targetId: target },
+        data: {
+          id: newId(),
+          actorType: 'SYSTEM',
+          action: `t.sys_${run}`,
+          targetType: 'test',
+          targetId: target,
+        },
       });
       const system = await request(httpServer(app))
         .get(`/v1/admin/audit?actor=SYSTEM&target=${target}`)
         .set('cookie', a.cookie)
         .expect(200);
-      expect((system.body as PageBody<{ actorType: string }>).items.every((i) => i.actorType === 'SYSTEM')).toBe(
-        true,
-      );
+      expect(
+        (system.body as PageBody<{ actorType: string }>).items.every(
+          (i) => i.actorType === 'SYSTEM',
+        ),
+      ).toBe(true);
     });
 
     it('exporte en CSV avec les mêmes filtres, en échappant les cellules', async () => {
@@ -752,7 +828,9 @@ describe('administration (15)', () => {
         .expect(200);
       expect(res.headers['content-type']).toContain('text/csv');
       const lines = res.text.trim().split('\n');
-      expect(lines[0]).toBe('id,created_at,actor_type,actor_id,action,target_type,target_id,ip,metadata');
+      expect(lines[0]).toBe(
+        'id,created_at,actor_type,actor_id,action,target_type,target_id,ip,metadata',
+      );
       expect(lines).toHaveLength(2);
 
       /**
@@ -811,7 +889,10 @@ describe('administration (15)', () => {
         action: `t.scrub_${run}`,
         targetType: 'test',
         targetId: target,
-        metadata: { phone: `${PHONE_PREFIX}9999`, nested: { totpSecret: 'ABCDEF', email: 'x@y.test' } },
+        metadata: {
+          phone: `${PHONE_PREFIX}9999`,
+          nested: { totpSecret: 'ABCDEF', email: 'x@y.test' },
+        },
       });
       const row = await prisma.auditLog.findFirstOrThrow({ where: { action: `t.scrub_${run}` } });
       const serialized = JSON.stringify(row.metadata);
@@ -896,7 +977,9 @@ describe('administration (15)', () => {
     it('une modification ne trace que les champs qui changent, et coupe les sessions', async () => {
       const actor = await as('SUPER_ADMIN');
       const target = await as('MODERATOR');
-      expect(await prisma.staffSession.count({ where: { staffId: target.staffId, revokedAt: null } })).toBe(1);
+      expect(
+        await prisma.staffSession.count({ where: { staffId: target.staffId, revokedAt: null } }),
+      ).toBe(1);
 
       await request(httpServer(app))
         .patch(`/v1/admin/staff/${target.staffId}`)
@@ -906,13 +989,18 @@ describe('administration (15)', () => {
 
       const trace = await auditRows(target.staffId, AUDIT_ACTIONS.staffUpdated);
       expect(trace[0]?.metadata).toMatchObject({
-        changes: { role: { from: 'MODERATOR', to: 'SUPPORT' }, isActive: { from: true, to: false } },
+        changes: {
+          role: { from: 'MODERATOR', to: 'SUPPORT' },
+          isActive: { from: true, to: false },
+        },
       });
       // §2.3 : « champs modifiés UNIQUEMENT » — `displayName` n'a pas bougé.
       expect(JSON.stringify(trace[0]?.metadata)).not.toContain('displayName');
 
       // La désactivation a révoqué les sessions dans la même transaction.
-      expect(await prisma.staffSession.count({ where: { staffId: target.staffId, revokedAt: null } })).toBe(0);
+      expect(
+        await prisma.staffSession.count({ where: { staffId: target.staffId, revokedAt: null } }),
+      ).toBe(0);
       await request(httpServer(app))
         .get('/v1/admin/moderation/cases')
         .set('cookie', target.cookie)
@@ -923,7 +1011,10 @@ describe('administration (15)', () => {
       const actor = await as('SUPER_ADMIN');
       const target = await as('MODERATOR');
       const intrus = await as('SUPPORT');
-      const avant = await prisma.staffUser.findUniqueOrThrow({ where: { id: target.staffId }, select: { totpSecretEncrypted: true } });
+      const avant = await prisma.staffUser.findUniqueOrThrow({
+        where: { id: target.staffId },
+        select: { totpSecretEncrypted: true },
+      });
       expect(avant.totpSecretEncrypted.length).toBeGreaterThan(0);
 
       // Un rôle qui n'administre pas l'équipe ne peut pas le faire.
@@ -942,10 +1033,18 @@ describe('administration (15)', () => {
         .set('cookie', actor.cookie)
         .expect(201);
 
-      const apres = await prisma.staffUser.findUniqueOrThrow({ where: { id: target.staffId }, select: { totpSecretEncrypted: true } });
+      const apres = await prisma.staffUser.findUniqueOrThrow({
+        where: { id: target.staffId },
+        select: { totpSecretEncrypted: true },
+      });
       expect(apres.totpSecretEncrypted.length).toBe(0);
-      expect(await prisma.staffSession.count({ where: { staffId: target.staffId, revokedAt: null } })).toBe(0);
-      await request(httpServer(app)).get('/v1/admin/moderation/cases').set('cookie', target.cookie).expect(401);
+      expect(
+        await prisma.staffSession.count({ where: { staffId: target.staffId, revokedAt: null } }),
+      ).toBe(0);
+      await request(httpServer(app))
+        .get('/v1/admin/moderation/cases')
+        .set('cookie', target.cookie)
+        .expect(401);
 
       const trace = await auditRows(target.staffId, AUDIT_ACTIONS.staffTotpReset);
       expect(trace).toHaveLength(1);
@@ -1082,17 +1181,44 @@ describe('administration (15)', () => {
       });
       await prisma.sanction.createMany({
         data: [
-          { id: newId(), userId, type: 'WARNING', reason: 'Premier avertissement', startsAt: new Date(now.getTime() - 5 * 86_400_000), endsAt: null, issuedByStaffId: staff.staffId, liftedAt: now },
-          { id: newId(), userId, type: 'SUSPENSION', reason: 'Suspension en cours', startsAt: now, endsAt: new Date(now.getTime() + 86_400_000), issuedByStaffId: staff.staffId },
+          {
+            id: newId(),
+            userId,
+            type: 'WARNING',
+            reason: 'Premier avertissement',
+            startsAt: new Date(now.getTime() - 5 * 86_400_000),
+            endsAt: null,
+            issuedByStaffId: staff.staffId,
+            liftedAt: now,
+          },
+          {
+            id: newId(),
+            userId,
+            type: 'SUSPENSION',
+            reason: 'Suspension en cours',
+            startsAt: now,
+            endsAt: new Date(now.getTime() + 86_400_000),
+            issuedByStaffId: staff.staffId,
+          },
         ],
       });
 
-      const res = await request(httpServer(app)).get(`/v1/admin/users/${userId}`).set('cookie', staff.cookie).expect(200);
+      const res = await request(httpServer(app))
+        .get(`/v1/admin/users/${userId}`)
+        .set('cookie', staff.cookie)
+        .expect(200);
       const body = res.body as {
         counts: Record<string, number>;
         sanctions: { type: string; liftedAt: string | null; endsAt: string | null }[];
       };
-      expect(body.counts).toMatchObject({ posts: 2, helpRequests: 1, comments: 0, reportedMessages: 0, moderationCases: 0, openModerationCases: 0 });
+      expect(body.counts).toMatchObject({
+        posts: 2,
+        helpRequests: 1,
+        comments: 0,
+        reportedMessages: 0,
+        moderationCases: 0,
+        openModerationCases: 0,
+      });
       expect(body.sanctions.map((x) => x.type)).toEqual(['SUSPENSION', 'WARNING']);
       expect(body.sanctions[0]?.liftedAt).toBeNull();
       expect(body.sanctions[1]?.liftedAt).not.toBeNull();
@@ -1147,7 +1273,10 @@ describe('administration (15)', () => {
       const depart = await memberId();
       await prisma.user.update({ where: { id: depart }, data: { origin: 'SEED' } });
 
-      const tous = await request(httpServer(app)).get('/v1/admin/users').set('cookie', staff.cookie).expect(200);
+      const tous = await request(httpServer(app))
+        .get('/v1/admin/users')
+        .set('cookie', staff.cookie)
+        .expect(200);
       const idsTous = (tous.body as PageBody<{ id: string }>).items.map((i) => i.id);
       expect(idsTous).toEqual(expect.arrayContaining([ordinaire, depart]));
 
@@ -1169,7 +1298,10 @@ describe('administration (15)', () => {
       expect((aucun.body as PageBody<unknown>).items).toEqual([]);
 
       // Une origine inconnue est refusée proprement (400), pas par une erreur de base (500).
-      await request(httpServer(app)).get('/v1/admin/users?origin=AUTRE').set('cookie', staff.cookie).expect(400);
+      await request(httpServer(app))
+        .get('/v1/admin/users?origin=AUTRE')
+        .set('cookie', staff.cookie)
+        .expect(400);
     });
 
     /**
@@ -1181,7 +1313,10 @@ describe('administration (15)', () => {
       const staff = await as('SUPER_ADMIN');
       const support = await as('SUPPORT');
       const userId = await memberId();
-      const { handle } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { handle: true } });
+      const { handle } = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { handle: true },
+      });
 
       // Un SUPPORT n'a pas ce périmètre.
       await request(httpServer(app))
@@ -1198,7 +1333,9 @@ describe('administration (15)', () => {
         .expect(200);
       expect(apercu.body).toMatchObject({ userId, dryRun: true, removed: { compte: 1 } });
       expect(await prisma.user.count({ where: { id: userId } })).toBe(1);
-      expect(await prisma.auditLog.count({ where: { targetId: userId, action: 'user.erased' } })).toBe(0);
+      expect(
+        await prisma.auditLog.count({ where: { targetId: userId, action: 'user.erased' } }),
+      ).toBe(0);
 
       // Un mauvais pseudo est refusé.
       await request(httpServer(app))
@@ -1209,7 +1346,10 @@ describe('administration (15)', () => {
 
       // Une preuve à conserver (consentement) interdit la suppression définitive : on anonymise à la place.
       const protege = await memberId();
-      const { handle: handleProtege } = await prisma.user.findUniqueOrThrow({ where: { id: protege }, select: { handle: true } });
+      const { handle: handleProtege } = await prisma.user.findUniqueOrThrow({
+        where: { id: protege },
+        select: { handle: true },
+      });
       await prisma.consent.create({
         data: { id: newId(), userId: protege, type: 'TERMS', version: '1', granted: true },
       });
@@ -1228,7 +1368,9 @@ describe('administration (15)', () => {
         .send({ reason: motif, confirmHandle: handle })
         .expect(200);
       expect(await prisma.user.count({ where: { id: userId } })).toBe(0);
-      expect(await prisma.auditLog.count({ where: { targetId: userId, action: 'user.erased' } })).toBe(1);
+      expect(
+        await prisma.auditLog.count({ where: { targetId: userId, action: 'user.erased' } }),
+      ).toBe(1);
     });
 
     it('supprime une sélection de comptes, confirmée par leur nombre, et rapporte les refus', async () => {
@@ -1251,9 +1393,14 @@ describe('administration (15)', () => {
         .set('cookie', staff.cookie)
         .send({ ids: [a, b, inconnu], reason: motif, confirmCount: 3 })
         .expect(200);
-      const body = res.body as { erased: { userId: string }[]; refused: { userId: string; code: string }[] };
+      const body = res.body as {
+        erased: { userId: string }[];
+        refused: { userId: string; code: string }[];
+      };
       expect(body.erased.map((e) => e.userId).sort()).toEqual([a, b].sort());
-      expect(body.refused).toEqual([expect.objectContaining({ userId: inconnu, code: 'NOT_FOUND' })]);
+      expect(body.refused).toEqual([
+        expect.objectContaining({ userId: inconnu, code: 'NOT_FOUND' }),
+      ]);
       expect(await prisma.user.count({ where: { id: { in: [a, b] } } })).toBe(0);
     });
 
@@ -1270,7 +1417,14 @@ describe('administration (15)', () => {
       const post = async (body: string) => {
         const id = newId();
         await prisma.post.create({
-          data: { id, authorUserId: auteur, type: 'DISCUSSION', body, status: 'PUBLISHED', moderationStatus: 'CLEARED' },
+          data: {
+            id,
+            authorUserId: auteur,
+            type: 'DISCUSSION',
+            body,
+            status: 'PUBLISHED',
+            moderationStatus: 'CLEARED',
+          },
         });
         return id;
       };
@@ -1316,14 +1470,28 @@ describe('administration (15)', () => {
       await request(httpServer(app))
         .post('/v1/admin/contents/erase')
         .set('cookie', admin.cookie)
-        .send({ items: [{ type: 'POST', id: a }, { type: 'POST', id: b }], reason: motif, confirmCount: 1 })
+        .send({
+          items: [
+            { type: 'POST', id: a },
+            { type: 'POST', id: b },
+          ],
+          reason: motif,
+          confirmCount: 1,
+        })
         .expect(422);
 
       // Un aperçu compte sans rien supprimer.
       const apercu = await request(httpServer(app))
         .post('/v1/admin/contents/erase')
         .set('cookie', admin.cookie)
-        .send({ items: [{ type: 'POST', id: a }, { type: 'POST', id: b }], reason: motif, dryRun: true })
+        .send({
+          items: [
+            { type: 'POST', id: a },
+            { type: 'POST', id: b },
+          ],
+          reason: motif,
+          dryRun: true,
+        })
         .expect(200);
       expect(apercu.body).toMatchObject({ dryRun: true, done: 2 });
       expect(await prisma.post.count({ where: { id: { in: [a, b] } } })).toBe(2);
@@ -1331,11 +1499,22 @@ describe('administration (15)', () => {
       const suppression = await request(httpServer(app))
         .post('/v1/admin/contents/erase')
         .set('cookie', admin.cookie)
-        .send({ items: [{ type: 'POST', id: a }, { type: 'POST', id: b }], reason: motif, confirmCount: 2 })
+        .send({
+          items: [
+            { type: 'POST', id: a },
+            { type: 'POST', id: b },
+          ],
+          reason: motif,
+          confirmCount: 2,
+        })
         .expect(200);
       expect(suppression.body).toMatchObject({ done: 2, refused: [] });
       expect(await prisma.post.count({ where: { id: { in: [a, b] } } })).toBe(0);
-      expect(await prisma.auditLog.count({ where: { action: 'content.erased', actorId: admin.staffId } })).toBe(1);
+      expect(
+        await prisma.auditLog.count({
+          where: { action: 'content.erased', actorId: admin.staffId },
+        }),
+      ).toBe(1);
     });
 
     /**
@@ -1350,20 +1529,50 @@ describe('administration (15)', () => {
       const auteur = await memberId();
       const postId = newId();
       await prisma.post.create({
-        data: { id: postId, authorUserId: auteur, type: 'DISCUSSION', body: 'Texte d’origine', status: 'PUBLISHED', moderationStatus: 'CLEARED' },
+        data: {
+          id: postId,
+          authorUserId: auteur,
+          type: 'DISCUSSION',
+          body: 'Texte d’origine',
+          status: 'PUBLISHED',
+          moderationStatus: 'CLEARED',
+        },
       });
 
-      const detail = await request(httpServer(app)).get(`/v1/admin/contents/POST/${postId}`).set('cookie', editeur.cookie).expect(200);
-      expect(detail.body).toMatchObject({ id: postId, type: 'POST', values: { body: 'Texte d’origine', type: 'DISCUSSION', status: 'PUBLISHED' } });
+      const detail = await request(httpServer(app))
+        .get(`/v1/admin/contents/POST/${postId}`)
+        .set('cookie', editeur.cookie)
+        .expect(200);
+      expect(detail.body).toMatchObject({
+        id: postId,
+        type: 'POST',
+        values: { body: 'Texte d’origine', type: 'DISCUSSION', status: 'PUBLISHED' },
+      });
 
       // Un rôle sans la portée « contenu » ne corrige pas.
-      await request(httpServer(app)).patch(`/v1/admin/contents/POST/${postId}`).set('cookie', support.cookie).send({ reason: motif, changes: { body: 'x' } }).expect(403);
+      await request(httpServer(app))
+        .patch(`/v1/admin/contents/POST/${postId}`)
+        .set('cookie', support.cookie)
+        .send({ reason: motif, changes: { body: 'x' } })
+        .expect(403);
       // Un champ qui ne se modifie pas est refusé (l'auteur ne change jamais par ce chemin).
-      await request(httpServer(app)).patch(`/v1/admin/contents/POST/${postId}`).set('cookie', editeur.cookie).send({ reason: motif, changes: { authorUserId: newId() } }).expect(422);
+      await request(httpServer(app))
+        .patch(`/v1/admin/contents/POST/${postId}`)
+        .set('cookie', editeur.cookie)
+        .send({ reason: motif, changes: { authorUserId: newId() } })
+        .expect(422);
       // Une valeur hors liste est refusée.
-      await request(httpServer(app)).patch(`/v1/admin/contents/POST/${postId}`).set('cookie', editeur.cookie).send({ reason: motif, changes: { status: 'REMOVED' } }).expect(422);
+      await request(httpServer(app))
+        .patch(`/v1/admin/contents/POST/${postId}`)
+        .set('cookie', editeur.cookie)
+        .send({ reason: motif, changes: { status: 'REMOVED' } })
+        .expect(422);
       // Le motif est obligatoire.
-      await request(httpServer(app)).patch(`/v1/admin/contents/POST/${postId}`).set('cookie', editeur.cookie).send({ reason: 'court', changes: { body: 'x' } }).expect(400);
+      await request(httpServer(app))
+        .patch(`/v1/admin/contents/POST/${postId}`)
+        .set('cookie', editeur.cookie)
+        .send({ reason: 'court', changes: { body: 'x' } })
+        .expect(400);
 
       const corrige = await request(httpServer(app))
         .patch(`/v1/admin/contents/POST/${postId}`)
@@ -1371,32 +1580,71 @@ describe('administration (15)', () => {
         .send({ reason: motif, changes: { body: 'Texte corrigé', status: 'HIDDEN' } })
         .expect(200);
       expect(corrige.body).toMatchObject({ values: { body: 'Texte corrigé', status: 'HIDDEN' } });
-      expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({ body: 'Texte corrigé', status: 'HIDDEN', authorUserId: auteur });
-      expect(await prisma.auditLog.count({ where: { action: 'content.updated', targetId: postId, actorId: editeur.staffId } })).toBe(1);
+      expect(await prisma.post.findUniqueOrThrow({ where: { id: postId } })).toMatchObject({
+        body: 'Texte corrigé',
+        status: 'HIDDEN',
+        authorUserId: auteur,
+      });
+      expect(
+        await prisma.auditLog.count({
+          where: { action: 'content.updated', targetId: postId, actorId: editeur.staffId },
+        }),
+      ).toBe(1);
 
       // Un guide : le nouveau texte est une version de plus, la page et le guide pointent dessus.
       const guideId = newId();
       const pageId = newId();
       const v1 = newId();
       await prisma.guide.create({
-        data: { id: guideId, authorUserId: auteur, title: 'Guide d’origine', slug: `guide-edition-${guideId.slice(-8)}`, category: 'ARRIVAL', scope: 'UNIVERSAL', status: 'PUBLISHED', lastContentUpdateAt: new Date() },
+        data: {
+          id: guideId,
+          authorUserId: auteur,
+          title: 'Guide d’origine',
+          slug: `guide-edition-${guideId.slice(-8)}`,
+          category: 'ARRIVAL',
+          scope: 'UNIVERSAL',
+          status: 'PUBLISHED',
+          lastContentUpdateAt: new Date(),
+        },
       });
-      await prisma.guidePage.create({ data: { id: pageId, guideId, position: 1, title: 'Guide d’origine', slug: 'principal' } });
-      await prisma.guideVersion.create({ data: { id: v1, guideId, pageId, version: 1, body: 'Corps d’origine', createdByUserId: auteur } });
+      await prisma.guidePage.create({
+        data: { id: pageId, guideId, position: 1, title: 'Guide d’origine', slug: 'principal' },
+      });
+      await prisma.guideVersion.create({
+        data: {
+          id: v1,
+          guideId,
+          pageId,
+          version: 1,
+          body: 'Corps d’origine',
+          createdByUserId: auteur,
+        },
+      });
       await prisma.guidePage.update({ where: { id: pageId }, data: { currentVersionId: v1 } });
       await request(httpServer(app))
         .patch(`/v1/admin/contents/GUIDE/${guideId}`)
         .set('cookie', editeur.cookie)
         .send({ reason: motif, changes: { title: 'Guide corrigé', body: 'Corps corrigé' } })
         .expect(200);
-      const versions = await prisma.guideVersion.findMany({ where: { guideId }, orderBy: { version: 'asc' } });
+      const versions = await prisma.guideVersion.findMany({
+        where: { guideId },
+        orderBy: { version: 'asc' },
+      });
       expect(versions.map((v) => v.version)).toEqual([1, 2]);
       expect(versions[0]?.body).toBe('Corps d’origine');
-      expect((await prisma.guidePage.findUniqueOrThrow({ where: { id: pageId } })).currentVersionId).toBe(versions[1]?.id);
-      expect(await prisma.guide.findUniqueOrThrow({ where: { id: guideId } })).toMatchObject({ title: 'Guide corrigé', revision: 1 });
+      expect(
+        (await prisma.guidePage.findUniqueOrThrow({ where: { id: pageId } })).currentVersionId,
+      ).toBe(versions[1]?.id);
+      expect(await prisma.guide.findUniqueOrThrow({ where: { id: guideId } })).toMatchObject({
+        title: 'Guide corrigé',
+        revision: 1,
+      });
 
       // Un contenu inconnu : 404.
-      await request(httpServer(app)).get(`/v1/admin/contents/POST/${newId()}`).set('cookie', editeur.cookie).expect(404);
+      await request(httpServer(app))
+        .get(`/v1/admin/contents/POST/${newId()}`)
+        .set('cookie', editeur.cookie)
+        .expect(404);
     });
 
     /**
@@ -1408,46 +1656,123 @@ describe('administration (15)', () => {
       const admin = await as('SUPER_ADMIN');
       const editeur = await as('CONTENT_ADMIN');
       const auteur = await memberId();
-      const user = await prisma.user.findUniqueOrThrow({ where: { id: auteur }, select: { cityId: true } });
-      const cityId = user.cityId ?? (await prisma.city.findFirstOrThrow({ select: { id: true } })).id;
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: auteur },
+        select: { cityId: true },
+      });
+      const cityId =
+        user.cityId ?? (await prisma.city.findFirstOrThrow({ select: { id: true } })).id;
 
       const storyId = newId();
       await prisma.story.create({
-        data: { id: storyId, authorUserId: auteur, type: 'CONSEIL', body: 'Une story à retirer', textStyle: 'BOLD', cityId, expiresAt: new Date(Date.now() + 3_600_000), audience: 'ALL', allowMessages: true, status: 'ACTIVE', moderationStatus: 'CLEARED' },
+        data: {
+          id: storyId,
+          authorUserId: auteur,
+          type: 'CONSEIL',
+          body: 'Une story à retirer',
+          textStyle: 'BOLD',
+          cityId,
+          expiresAt: new Date(Date.now() + 3_600_000),
+          audience: 'ALL',
+          allowMessages: true,
+          status: 'ACTIVE',
+          moderationStatus: 'CLEARED',
+        },
       });
       const tipId = newId();
-      await prisma.cityTip.create({ data: { id: tipId, cityId, authorUserId: auteur, kind: 'TIP', body: 'Un conseil à supprimer', status: 'PUBLISHED' } });
+      await prisma.cityTip.create({
+        data: {
+          id: tipId,
+          cityId,
+          authorUserId: auteur,
+          kind: 'TIP',
+          body: 'Un conseil à supprimer',
+          status: 'PUBLISHED',
+        },
+      });
       const conversationId = newId();
-      await prisma.conversation.create({ data: { id: conversationId, kind: 'DIRECT', openedByUserId: auteur } });
+      await prisma.conversation.create({
+        data: { id: conversationId, kind: 'DIRECT', openedByUserId: auteur },
+      });
       const alerteId = newId();
-      await prisma.scamAlert.create({ data: { id: alerteId, title: 'Alerte de contrôle', body: 'Texte', severity: 'INFO', isPinned: false, createdByStaffId: admin.staffId } });
+      await prisma.scamAlert.create({
+        data: {
+          id: alerteId,
+          title: 'Alerte de contrôle',
+          body: 'Texte',
+          severity: 'INFO',
+          isPinned: false,
+          createdByStaffId: admin.staffId,
+        },
+      });
       const langueLibre = newId();
-      await prisma.language.create({ data: { id: langueLibre, code: `t${langueLibre.slice(-6)}`, nameFr: 'Langue de contrôle' } });
-      const langueUtilisee = await prisma.language.create({ data: { id: newId(), code: `u${newId().slice(-6)}`, nameFr: 'Langue utilisée' } });
+      await prisma.language.create({
+        data: { id: langueLibre, code: `t${langueLibre.slice(-6)}`, nameFr: 'Langue de contrôle' },
+      });
+      const langueUtilisee = await prisma.language.create({
+        data: { id: newId(), code: `u${newId().slice(-6)}`, nameFr: 'Langue utilisée' },
+      });
       await prisma.userLanguage.create({ data: { userId: auteur, languageId: langueUtilisee.id } });
 
       // Retrait et rétablissement d'une story ; la conversation, elle, ne se retire pas.
-      const post = (chemin: string, corps: object, cookie: string) => request(httpServer(app)).post(chemin).set('cookie', cookie).send(corps);
-      await post('/v1/admin/contents/remove', { items: [{ type: 'STORY', id: storyId }], reason: motif }, editeur.cookie).expect(200);
-      expect((await prisma.story.findUniqueOrThrow({ where: { id: storyId } })).deletedAt).not.toBeNull();
-      await post('/v1/admin/contents/restore', { items: [{ type: 'STORY', id: storyId }], reason: motif }, editeur.cookie).expect(200);
-      const refusRetrait = await post('/v1/admin/contents/remove', { items: [{ type: 'CONVERSATION', id: conversationId }], reason: motif }, editeur.cookie).expect(200);
+      const post = (chemin: string, corps: object, cookie: string) =>
+        request(httpServer(app)).post(chemin).set('cookie', cookie).send(corps);
+      await post(
+        '/v1/admin/contents/remove',
+        { items: [{ type: 'STORY', id: storyId }], reason: motif },
+        editeur.cookie,
+      ).expect(200);
+      expect(
+        (await prisma.story.findUniqueOrThrow({ where: { id: storyId } })).deletedAt,
+      ).not.toBeNull();
+      await post(
+        '/v1/admin/contents/restore',
+        { items: [{ type: 'STORY', id: storyId }], reason: motif },
+        editeur.cookie,
+      ).expect(200);
+      const refusRetrait = await post(
+        '/v1/admin/contents/remove',
+        { items: [{ type: 'CONVERSATION', id: conversationId }], reason: motif },
+        editeur.cookie,
+      ).expect(200);
       expect((refusRetrait.body as { refused: unknown[] }).refused).toHaveLength(1);
 
       // Un aperçu dit déjà ce qui serait refusé.
       const items = [
-        { type: 'STORY', id: storyId }, { type: 'CITY_TIP', id: tipId }, { type: 'CONVERSATION', id: conversationId },
-        { type: 'SCAM_ALERT', id: alerteId }, { type: 'LANGUAGE', id: langueLibre }, { type: 'LANGUAGE', id: langueUtilisee.id },
+        { type: 'STORY', id: storyId },
+        { type: 'CITY_TIP', id: tipId },
+        { type: 'CONVERSATION', id: conversationId },
+        { type: 'SCAM_ALERT', id: alerteId },
+        { type: 'LANGUAGE', id: langueLibre },
+        { type: 'LANGUAGE', id: langueUtilisee.id },
       ];
-      const apercu = await post('/v1/admin/contents/erase', { items, reason: motif, dryRun: true }, admin.cookie).expect(200);
+      const apercu = await post(
+        '/v1/admin/contents/erase',
+        { items, reason: motif, dryRun: true },
+        admin.cookie,
+      ).expect(200);
       expect(apercu.body).toMatchObject({ dryRun: true, done: 5 });
-      expect((apercu.body as { refused: { message: string }[] }).refused[0]?.message).toMatch(/Encore utilisé : 1 référence/);
+      expect((apercu.body as { refused: { message: string }[] }).refused[0]?.message).toMatch(
+        /Encore utilisé : 1 référence/,
+      );
       expect(await prisma.story.count({ where: { id: storyId } })).toBe(1);
 
       // Le nombre exact est exigé ; un CONTENT_ADMIN n'efface pas.
-      await post('/v1/admin/contents/erase', { items, reason: motif, confirmCount: 6 }, editeur.cookie).expect(403);
-      await post('/v1/admin/contents/erase', { items, reason: motif, confirmCount: 5 }, admin.cookie).expect(422);
-      const reel = await post('/v1/admin/contents/erase', { items, reason: motif, confirmCount: 6 }, admin.cookie).expect(200);
+      await post(
+        '/v1/admin/contents/erase',
+        { items, reason: motif, confirmCount: 6 },
+        editeur.cookie,
+      ).expect(403);
+      await post(
+        '/v1/admin/contents/erase',
+        { items, reason: motif, confirmCount: 5 },
+        admin.cookie,
+      ).expect(422);
+      const reel = await post(
+        '/v1/admin/contents/erase',
+        { items, reason: motif, confirmCount: 6 },
+        admin.cookie,
+      ).expect(200);
       expect(reel.body).toMatchObject({ done: 5 });
       expect(await prisma.story.count({ where: { id: storyId } })).toBe(0);
       expect(await prisma.cityTip.count({ where: { id: tipId } })).toBe(0);
@@ -1564,7 +1889,10 @@ describe('administration (15)', () => {
       expect((res.body as ErrorBody).error.details).toMatchObject({
         reason: 'compte banni : lever la sanction depuis la modération',
       });
-      const row = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { status: true } });
+      const row = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { status: true },
+      });
       expect(row.status).toBe('DEACTIVATED');
     });
 
@@ -1624,7 +1952,9 @@ describe('administration (15)', () => {
           .expect(400);
         expect(
           (
-            (inactive.body as ErrorBody).error.details as { fields: { path: string; code: string }[] }
+            (inactive.body as ErrorBody).error.details as {
+              fields: { path: string; code: string }[];
+            }
           ).fields[0],
         ).toMatchObject({ path: 'cityId', code: 'NOT_FOUND' });
       } finally {
@@ -1800,18 +2130,27 @@ describe('administration (15)', () => {
       const id = await publication(auteur);
       const items = [{ type: 'POST', id }];
 
-      await request(httpServer(app)).post('/v1/admin/contents/remove').set('cookie', staff.cookie)
-        .send({ items, reason: MOTIF }).expect(200);
+      await request(httpServer(app))
+        .post('/v1/admin/contents/remove')
+        .set('cookie', staff.cookie)
+        .send({ items, reason: MOTIF })
+        .expect(200);
       expect((await prisma.post.findUniqueOrThrow({ where: { id } })).deletedAt).not.toBeNull();
       expect(await traces(staff.staffId, 'content.removed')).toBe(1);
 
-      await request(httpServer(app)).post('/v1/admin/contents/restore').set('cookie', staff.cookie)
-        .send({ items, reason: MOTIF }).expect(200);
+      await request(httpServer(app))
+        .post('/v1/admin/contents/restore')
+        .set('cookie', staff.cookie)
+        .send({ items, reason: MOTIF })
+        .expect(200);
       expect((await prisma.post.findUniqueOrThrow({ where: { id } })).deletedAt).toBeNull();
       expect(await traces(staff.staffId, 'content.restored')).toBe(1);
 
-      await request(httpServer(app)).post('/v1/admin/contents/erase').set('cookie', staff.cookie)
-        .send({ items, reason: MOTIF, confirmCount: 1 }).expect(200);
+      await request(httpServer(app))
+        .post('/v1/admin/contents/erase')
+        .set('cookie', staff.cookie)
+        .send({ items, reason: MOTIF, confirmCount: 1 })
+        .expect(200);
       expect(await prisma.post.count({ where: { id } })).toBe(0);
       expect(await traces(staff.staffId, 'content.erased')).toBe(1);
     });
@@ -1819,25 +2158,39 @@ describe('administration (15)', () => {
     it('corrige un contenu avec motif et laisse une trace', async () => {
       const staff = await as('CONTENT_ADMIN');
       const id = await publication(await memberId());
-      await request(httpServer(app)).patch(`/v1/admin/contents/POST/${id}`).set('cookie', staff.cookie)
-        .send({ reason: MOTIF, changes: { body: 'Texte corrigé par l’équipe.' } }).expect(200);
-      expect((await prisma.post.findUniqueOrThrow({ where: { id } })).body).toBe('Texte corrigé par l’équipe.');
+      await request(httpServer(app))
+        .patch(`/v1/admin/contents/POST/${id}`)
+        .set('cookie', staff.cookie)
+        .send({ reason: MOTIF, changes: { body: 'Texte corrigé par l’équipe.' } })
+        .expect(200);
+      expect((await prisma.post.findUniqueOrThrow({ where: { id } })).body).toBe(
+        'Texte corrigé par l’équipe.',
+      );
       expect(await traces(staff.staffId, 'content.updated')).toBe(1);
     });
 
     it('supprime définitivement un compte, seul ou par lot, avec une trace par geste', async () => {
       const staff = await as('SUPER_ADMIN');
       const seul = await member();
-      const fiche = await prisma.user.findUniqueOrThrow({ where: { id: seul.id }, select: { handle: true } });
-      await request(httpServer(app)).post(`/v1/admin/users/${seul.id}/erase`).set('cookie', staff.cookie)
-        .send({ reason: `${MOTIF} Compte de test.`, confirmHandle: fiche.handle }).expect(200);
+      const fiche = await prisma.user.findUniqueOrThrow({
+        where: { id: seul.id },
+        select: { handle: true },
+      });
+      await request(httpServer(app))
+        .post(`/v1/admin/users/${seul.id}/erase`)
+        .set('cookie', staff.cookie)
+        .send({ reason: `${MOTIF} Compte de test.`, confirmHandle: fiche.handle })
+        .expect(200);
       expect(await prisma.user.count({ where: { id: seul.id } })).toBe(0);
       expect(await traces(staff.staffId, 'user.erased')).toBe(1);
 
       const a = await memberId();
       const b = await memberId();
-      await request(httpServer(app)).post('/v1/admin/users/bulk-erase').set('cookie', staff.cookie)
-        .send({ ids: [a, b], reason: `${MOTIF} Lot de test.`, confirmCount: 2 }).expect(200);
+      await request(httpServer(app))
+        .post('/v1/admin/users/bulk-erase')
+        .set('cookie', staff.cookie)
+        .send({ ids: [a, b], reason: `${MOTIF} Lot de test.`, confirmCount: 2 })
+        .expect(200);
       expect(await prisma.user.count({ where: { id: { in: [a, b] } } })).toBe(0);
       expect(await traces(staff.staffId, 'user.erased')).toBe(3);
     });
@@ -1846,25 +2199,50 @@ describe('administration (15)', () => {
       const staff = await as('SUPER_ADMIN');
       const id = newId();
       await prisma.country.create({
-        data: { id, iso2: `Q${run.slice(0, 5)}`, nameFr: `Pays test ${run}`, dialCode: '+999', kind: 'ORIGIN', isActive: true, sortOrder: 999 },
+        data: {
+          id,
+          iso2: `Q${run.slice(0, 5)}`,
+          nameFr: `Pays test ${run}`,
+          dialCode: '+999',
+          kind: 'ORIGIN',
+          isActive: true,
+          sortOrder: 999,
+        },
       });
-      await request(httpServer(app)).post(`/v1/admin/ref/countries/${id}/deactivate`).set('cookie', staff.cookie)
-        .send({ reason: MOTIF }).expect(201);
+      await request(httpServer(app))
+        .post(`/v1/admin/ref/countries/${id}/deactivate`)
+        .set('cookie', staff.cookie)
+        .send({ reason: MOTIF })
+        .expect(201);
       expect((await prisma.country.findUniqueOrThrow({ where: { id } })).isActive).toBe(false);
-      expect(await prisma.auditLog.count({ where: { actorId: staff.staffId, targetId: id } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { actorId: staff.staffId, targetId: id } })).toBe(
+        1,
+      );
     });
 
     it('les interrupteurs de paiement (plan, moyens, options, monétisation) sont tracés', async () => {
       const staff = await as('SUPER_ADMIN');
       const avant = await prisma.auditLog.count({ where: { actorId: staff.staffId } });
-      await request(httpServer(app)).put('/v1/admin/billing/monetisation').set('cookie', staff.cookie)
-        .send({ active: false, reason: MOTIF }).expect(200);
-      await request(httpServer(app)).put('/v1/admin/billing/payment-methods').set('cookie', staff.cookie)
-        .send({ methods: [{ code: 'CARD', enabled: false }], reason: MOTIF }).expect(200);
-      await request(httpServer(app)).put('/v1/admin/billing/paid-options').set('cookie', staff.cookie)
-        .send({ options: { PREMIUM_PERKS: false }, reason: MOTIF }).expect(200);
-      await request(httpServer(app)).put('/v1/admin/billing/plans/PREMIUM/enabled').set('cookie', staff.cookie)
-        .send({ isActive: true, reason: MOTIF }).expect(200);
+      await request(httpServer(app))
+        .put('/v1/admin/billing/monetisation')
+        .set('cookie', staff.cookie)
+        .send({ active: false, reason: MOTIF })
+        .expect(200);
+      await request(httpServer(app))
+        .put('/v1/admin/billing/payment-methods')
+        .set('cookie', staff.cookie)
+        .send({ methods: [{ code: 'CARD', enabled: false }], reason: MOTIF })
+        .expect(200);
+      await request(httpServer(app))
+        .put('/v1/admin/billing/paid-options')
+        .set('cookie', staff.cookie)
+        .send({ options: { PREMIUM_PERKS: false }, reason: MOTIF })
+        .expect(200);
+      await request(httpServer(app))
+        .put('/v1/admin/billing/plans/PREMIUM/enabled')
+        .set('cookie', staff.cookie)
+        .send({ isActive: true, reason: MOTIF })
+        .expect(200);
       expect(await prisma.auditLog.count({ where: { actorId: staff.staffId } })).toBe(avant + 4);
       expect(await traces(staff.staffId, 'billing.monetisation_changed')).toBe(1);
       expect(await traces(staff.staffId, 'billing.payment_methods_changed')).toBe(1);
@@ -2039,6 +2417,8 @@ describe('administration (15)', () => {
         if (!auditedHere.has(name) && !elsewhere.has(name)) uncovered.push(name);
       }
     }
-    expect(uncovered, `Routes d'écriture sans test d'audit :\n  ${uncovered.join('\n  ')}`).toEqual([]);
+    expect(uncovered, `Routes d'écriture sans test d'audit :\n  ${uncovered.join('\n  ')}`).toEqual(
+      [],
+    );
   });
 });

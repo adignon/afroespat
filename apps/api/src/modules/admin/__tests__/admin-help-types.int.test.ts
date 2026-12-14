@@ -81,22 +81,56 @@ describe('types d’entraide — administration', () => {
     const cree = await request(httpServer(app))
       .post('/v1/admin/help-types')
       .set('cookie', cookie)
-      .send({ code, label: 'Test', active: true, requestable: true, profileSelectable: true, matches: [code], sortOrder: 100 });
+      .send({
+        code,
+        label: 'Test',
+        active: true,
+        requestable: true,
+        profileSelectable: true,
+        matches: [code],
+        sortOrder: 100,
+      });
     expect(cree.status, JSON.stringify(cree.body)).toBe(201);
 
-    const lu = (cree.body as { items: { code: string; label: string }[] }).items.find((t) => t.code === code);
+    const lu = (cree.body as { items: { code: string; label: string }[] }).items.find(
+      (t) => t.code === code,
+    );
     expect(lu?.label).toBe('Test');
 
     // Ce que `types-entraide.tsx` envoie : le type entier, sans son code.
     const modifie = await request(httpServer(app))
       .put(`/v1/admin/help-types/${code}`)
       .set('cookie', cookie)
-      .send({ label: 'Test modifié', sortOrder: 55, active: false, requestable: true, profileSelectable: false, matches: [code] });
+      .send({
+        label: 'Test modifié',
+        sortOrder: 55,
+        active: false,
+        requestable: true,
+        profileSelectable: false,
+        matches: [code],
+      });
     expect(modifie.status, JSON.stringify(modifie.body)).toBe(200);
-    const apres = (modifie.body as { items: { code: string; label: string; active: boolean; sortOrder: number; profileSelectable: boolean }[] }).items.find((t) => t.code === code);
-    expect(apres).toMatchObject({ label: 'Test modifié', active: false, sortOrder: 55, profileSelectable: false });
+    const apres = (
+      modifie.body as {
+        items: {
+          code: string;
+          label: string;
+          active: boolean;
+          sortOrder: number;
+          profileSelectable: boolean;
+        }[];
+      }
+    ).items.find((t) => t.code === code);
+    expect(apres).toMatchObject({
+      label: 'Test modifié',
+      active: false,
+      sortOrder: 55,
+      profileSelectable: false,
+    });
 
-    const supprime = await request(httpServer(app)).delete(`/v1/admin/help-types/${code}`).set('cookie', cookie);
+    const supprime = await request(httpServer(app))
+      .delete(`/v1/admin/help-types/${code}`)
+      .set('cookie', cookie);
     expect(supprime.status, JSON.stringify(supprime.body)).toBe(200);
 
     // RÈGLE DURE 00 §7.4 : chaque écriture d'équipe laisse une ligne d'audit, avec le code lisible dans les métadonnées.
@@ -104,7 +138,11 @@ describe('types d’entraide — administration', () => {
       where: { actorId: staffId, action: { startsWith: 'help_type.' } },
       select: { action: true, metadata: true },
     });
-    expect(actions.map((a) => a.action).sort()).toEqual(['help_type.created', 'help_type.deleted', 'help_type.updated']);
+    expect(actions.map((a) => a.action).sort()).toEqual([
+      'help_type.created',
+      'help_type.deleted',
+      'help_type.updated',
+    ]);
     expect(JSON.stringify(actions[0]?.metadata)).toContain(code);
   });
 
@@ -117,14 +155,20 @@ describe('types d’entraide — administration', () => {
     expect(cree.status, JSON.stringify(cree.body)).toBe(201);
     const id = (cree.body as { id: string }).id;
 
-    const supprime = await request(httpServer(app)).delete(`/v1/admin/journey-templates/templates/${id}`).set('cookie', cookie);
+    const supprime = await request(httpServer(app))
+      .delete(`/v1/admin/journey-templates/templates/${id}`)
+      .set('cookie', cookie);
     expect(supprime.status, JSON.stringify(supprime.body)).toBe(200);
     expect(await prisma.journeyTemplate.findUnique({ where: { id } })).toBeNull();
 
-    const audit = await prisma.auditLog.findMany({ where: { targetId: id, action: 'template.deleted' } });
+    const audit = await prisma.auditLog.findMany({
+      where: { targetId: id, action: 'template.deleted' },
+    });
     expect(audit).toHaveLength(1);
 
-    const absent = await request(httpServer(app)).delete(`/v1/admin/journey-templates/templates/${id}`).set('cookie', cookie);
+    const absent = await request(httpServer(app))
+      .delete(`/v1/admin/journey-templates/templates/${id}`)
+      .set('cookie', cookie);
     expect(absent.status).toBe(404);
   });
 });

@@ -28,7 +28,9 @@ export class AdminHelpTypesService {
 
   async create(staff: StaffUser, body: AdminHelpTypeCreate) {
     if ((await this.prisma.helpTypeDef.findUnique({ where: { code: body.code } })) !== null) {
-      throw ApiError.validation([{ path: 'code', code: 'ALREADY_EXISTS', message: 'Ce code existe déjà.' }]);
+      throw ApiError.validation([
+        { path: 'code', code: 'ALREADY_EXISTS', message: 'Ce code existe déjà.' },
+      ]);
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.helpTypeDef.create({ data: body });
@@ -38,7 +40,8 @@ export class AdminHelpTypesService {
   }
 
   async update(staff: StaffUser, code: string, body: AdminHelpTypeUpdate) {
-    if ((await this.prisma.helpTypeDef.findUnique({ where: { code } })) === null) throw ApiError.notFound();
+    if ((await this.prisma.helpTypeDef.findUnique({ where: { code } })) === null)
+      throw ApiError.notFound();
     await this.prisma.$transaction(async (tx) => {
       await tx.helpTypeDef.update({ where: { code }, data: body as Prisma.HelpTypeDefUpdateInput });
       await this.record(tx, staff, 'help_type.updated', code, { ...body });
@@ -47,14 +50,19 @@ export class AdminHelpTypesService {
   }
 
   async remove(staff: StaffUser, code: string) {
-    if ((await this.prisma.helpTypeDef.findUnique({ where: { code } })) === null) throw ApiError.notFound();
+    if ((await this.prisma.helpTypeDef.findUnique({ where: { code } })) === null)
+      throw ApiError.notFound();
     const [requests, profiles] = await Promise.all([
       this.prisma.helpRequest.count({ where: { type: code } }),
       this.prisma.userProfile.count({ where: { helpTypes: { has: code } } }),
     ]);
     if (requests + profiles > 0) {
       throw ApiError.validation([
-        { path: 'code', code: 'IN_USE', message: 'Type utilisé : désactivez-le plutôt que de le supprimer.' },
+        {
+          path: 'code',
+          code: 'IN_USE',
+          message: 'Type utilisé : désactivez-le plutôt que de le supprimer.',
+        },
       ]);
     }
     await this.prisma.$transaction(async (tx) => {
