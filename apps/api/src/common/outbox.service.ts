@@ -139,11 +139,9 @@ export type DomainEventType =
   // Ils sont donc ajoutés — c'est ce qui débloque l'annuaire, qui restait vide
   // faute de pouvoir passer une fiche en `APPROVED`.
   //
-  // Leurs consommateurs déclarés par 10 §8 — indexation de recherche, notification
-  // au membre — n'existent pas encore, et rien n'est câblé pour eux dans
-  // `event-subscriptions.service.ts` : un abonnement vide serait une chaîne qu'on
-  // croirait branchée. La trace de la décision, elle, est dans `audit_logs`, donc
-  // rien n'est perdu en attendant.
+  // Leurs consommateurs déclarés par 10 §8 — notification au membre et indexation de
+  // recherche — sont câblés dans `event-subscriptions.service.ts` (`pro.approved` et
+  // `pro.rejected`). La trace de la décision est aussi dans `audit_logs`.
   | 'pro.approved'
   | 'pro.rejected'
   // Absent faute de PRODUCTEUR : `pro.tier_changed` (facturation, module 14). Un
@@ -213,8 +211,8 @@ export type DomainEventType =
   | 'city.activated'
   | 'country.activated'
   | 'city.merged'
-  // Fermeture d'une ville / d'un pays. Consommateurs à brancher : search (retirer les fiches de la
-  // ville), communities. Émis par `ReferentialsService`.
+  // Fermeture d'une ville / d'un pays. Consommateurs câblés dans `event-subscriptions.service.ts` :
+  // search (retirer les fiches de la ville), communities. Émis par `ReferentialsService`.
   | 'city.deactivated'
   // Création et modification d'une fiche ville (nom, région…) : consommateur search, qui relit la source.
   | 'city.created'

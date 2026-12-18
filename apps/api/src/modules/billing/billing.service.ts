@@ -345,6 +345,17 @@ export class BillingService {
     // Dans cet ordre, du plus général au plus précis, pour que le membre lise la vraie
     // raison : tout est gratuit → la formule n'est pas proposée → ce moyen est éteint.
     if (!(await monetisationActive(this.prisma))) this.fail('PAYMENTS_DISABLED');
+    /**
+     * En production, un fournisseur de paiement FACTICE ne doit jamais encaisser : `PAYMENT_PROVIDER` et
+     * `MOBILE_MONEY_PROVIDER` sont exemptés du garde-fou « pas de fake en production » (tout est gratuit pour
+     * l'instant), donc, si l'équipe allumait la monétisation avant d'avoir intégré un vrai prestataire, un
+     * membre obtiendrait le Premium sans rien payer. On refuse ici, quel que soit l'interrupteur.
+     */
+    const env = loadEnv();
+    if (env.NODE_ENV === 'production') {
+      const mode = input.provider === 'STRIPE' ? env.PAYMENT_PROVIDER : env.MOBILE_MONEY_PROVIDER;
+      if (mode === 'fake') this.fail('PROVIDER_UNAVAILABLE', { provider: input.provider });
+    }
     if (!(await this.plans.isPlanActive(input.planCode))) {
       this.fail('PLAN_DISABLED', { planCode: input.planCode });
     }

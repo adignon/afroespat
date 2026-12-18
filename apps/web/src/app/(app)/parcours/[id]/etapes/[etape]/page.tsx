@@ -37,10 +37,8 @@ import { J01SMobile } from '@/screens/j01s/mobile.generated';
  *     PAS une publication : la proposition s'ouvre, le champ est vide, et rien ne
  *     part sans un appel explicite (§3.5, règle dure).
  *
- * LE FRANCHISSEMENT LUI-MÊME — `PATCH /journeys/:id/steps/:stepId` — n'est toujours
- * pas appelé : le générateur ne pose aucun `onClick` sur « Marquer comme franchie »
- * au-delà de l'ouverture de la fenêtre. L'écran LIT son étape ; il ne la change
- * pas. Signalé.
+ * LE FRANCHISSEMENT LUI-MÊME — `PATCH /journeys/:id/steps/:stepId` — est appelé par
+ * « Marquer comme franchie » (`components/parcours/etape.tsx`, `aller('DONE')`).
  */
 
 /** Un identifiant de la base : UUID, y compris les UUIDv7 que ce projet émet. */

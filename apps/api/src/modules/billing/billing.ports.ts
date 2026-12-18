@@ -154,8 +154,8 @@ export const INVOICE_PDF = Symbol('InvoicePdf');
  *   · aucun moteur de rendu PDF n'est installé ;
  *   · `media_assets` n'a pas de pipeline d'écriture côté serveur (l'import est
  *     direct vers le stockage objet, par URL signée) ;
- *   · `users.email` n'existe pas dans le schéma figé, donc AUCUNE facture ne peut
- *     partir par email — c'est le même constat que `NoEmailAddressPort`.
+ *   · l'envoi de la facture par e-mail reste à faire (l'adresse existe désormais :
+ *     `users.email_encrypted`, lue par `EmailAddressService`).
  *
  * Le NUMÉRO de facture, lui, est bien attribué et séquentiel : l'obligation
  * comptable porte sur le numéro et sur la ligne de `payments`, pas sur le PDF. La

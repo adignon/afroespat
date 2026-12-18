@@ -53,11 +53,14 @@ const AG_E01_JOURS = {
 
 /** ── E01 · LES FLÈCHES DU MOIS ──────────────────────────────────────────────── */
 const AG_E01_MOIS = {
-  screens: ['E01'],
+  // E02, E03 et E04 dessinent le même mini-calendrier de gauche : leurs flèches restaient des <span> inertes.
+  screens: ['E01', 'E02', 'E03', 'E04'],
   nom: 'AG_E01_MOIS',
   why: 'Les deux flèches du mois étaient des <span> : elles mènent au mois précédent et suivant (/agenda?mois=…).',
   provides: ['panneau'],
   apply(jsx) {
+    // Seul le mini-calendrier lit `panneau.mois` : les cadres mobiles de E02/E04 tracent le MÊME chevron pour leur flèche de retour.
+    if (!jsx.includes('{panneau.mois}')) return { jsx, applied: false };
     let out = jsx;
     let compte = 0;
     for (const [trace, cible, libelle] of [
